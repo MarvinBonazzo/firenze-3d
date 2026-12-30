@@ -1,5 +1,6 @@
 """Attrezzi per modellare i monumenti via codice: muri con aperture, cornici, cupole, torri, statue.
 Coordinate: x est, n nord, z quota. Un muro va da a verso b e guarda alla sua destra (contorni in senso antiorario = fuori)."""
+import os
 import math, numpy as np, importlib
 import mapbox_earcut as earcut
 from shapely.geometry import Polygon
@@ -18,11 +19,13 @@ def tondo(w, h=0, n=20): return [(w / 2 * math.cos(k), w / 2 + w / 2 * math.sin(
 FORME = dict(arco=arco, ogiva=ogiva, rett=rett, tondo=tondo)
 
 CHIESE = {'duomo', 'cupola', 'campanile', 'battistero', 'scroce', 'santacroce', 'smn', 'santamarianovella', 'sanminiato', 'orsanmichele', 'santospirito', 'sanlorenzo', 'badia', 'sinagoga', 'pazzi', 'annunziata', 'sanmarco', 'ognissanti', 'carmine'}      # vetrate colorate solo nelle chiese
+_SC = {}
 class Mo(T5.Mesh):
     def __init__(s, nome, cx, cn, base, luce=(0, 20)):
-        super().__init__(cx, cn, .01); s.nome, s.base, s.luce, s.pan, s.bug, s.w = nome, base, luce, (3., 5.), 0, 0; s.det = False
+        super().__init__(cx, cn, .01); s.nome, s.base, s.luce, s.pan, s.bug, s.w = nome, base, luce, (3., 5.), 0, 0; s.det = False; s.ext = None
     def abc(s, m, w=None):
         b3 = s.w if w is None else w
+        if m == BOTTEGA and s.ext is not None: return (m, sum(map(ord, s.nome)) & 255, 0, 0), s.ext, (int(s.luce[0]), int(min(s.luce[1] * 2, 255)), s.bug, 0)
         return (m, sum(map(ord, s.nome)) & 255, int(min(s.pan[0] * 20, 255)), int(min(s.pan[1] * 20, 255))), (0, 0, 0, b3), (int(s.luce[0]), int(min(s.luce[1] * 2, 255)), s.bug, 0)
     def tri(s, P, U, m, I, N=None, w=None, det=None, extra=None):
         P = np.asarray(P, float); U = np.asarray(U, float)
@@ -149,6 +152,15 @@ class Mo(T5.Mesh):
         c, q = math.cos(R_(ang)), math.sin(R_(ang))
         for k in (-1, 1): s.scatola((x + c * r * 1.45 * k, n + q * r * 1.45 * k), ang, r * .55, r * .7, z + h * .45, z + h * .79, m, w=w, det=det)
     def pinnacolo(s, x, n, z, h, r, m, det=True): s.tornio(x, n, [(r, z), (r, z + h * .35), (r * 1.3, z + h * .38), (r * .9, z + h * .45), (.02, z + h)], 6, m, liscio=False, det=det)
+    # statua da scansione o scultura (scripts/statue_pose.py): h = altezza totale, ang = dove guarda (0 est, 90 nord), w = 0 marmo, 1 bronzo, 2 pietra
+    def scan(s, nome, x, n, z, h, ang=0., w=0, det=False, ripiego=None, sx=1.):
+        f = f"{T5.CACHE}/statue/{nome}.npz"
+        if not os.path.exists(f):
+            if ripiego: return s.scan(ripiego, x, n, z, h, ang, w, det, None, sx)
+            print("  manca la statua", nome); return
+        if f not in _SC: q = np.load(f); _SC[f] = (q["V"].astype(float), q["N"].astype(float), q["a"].astype(float), q["F"])
+        V, N, a, F = _SC[f]; k = h / np.ptp(V[:, 2]); c = (V.min(0) + V.max(0)) / 2; b = V[V[:, 2] < V[:, 2].min() + .1 * np.ptp(V[:, 2])]; c[:2] = (b.min(0) + b.max(0))[:2] / 2; t = R_(ang + 90); co, si = math.cos(t), math.sin(t); R = np.array([[co, -si, 0], [si, co, 0], [0, 0, 1.]]) @ np.diag([sx, 1, 1]); c[2] = V[:, 2].min(); P = (V - c) * k @ R.T + [x, n, z]; Nn = N @ R.T
+        aa, bb, cc = s.abc(STATUA, w); s.agg(P, Nn, np.c_[a, np.full(len(a), h)], aa, (1, 0, 0, w), cc, (F if sx > 0 else F[:, ::-1]).ravel(), det)
     def croce(s, x, n, z, h, m=ORO, ang=0.): s.scatola((x, n), ang, h * .08, h * .08, z, z + h, m, det=False); s.scatola((x, n), ang, h * .55, h * .08, z + h * .62, z + h * .70, m, det=False)
 
 def rettangolo(c, ang, l, p):

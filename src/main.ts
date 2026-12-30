@@ -3,7 +3,7 @@ import { Mondo, PRESET, type Qualita } from './mondo'
 import { Atmosfera } from './atmosfera'
 import { Resa } from './resa'
 import { U } from './shader/comune'
-import { BASE } from './dati'
+import { BASE, arrivo } from './dati'
 import { Oggetti, Gruppo } from './oggetti'
 import { Vita } from './vita'
 import { Gioco, PANORAMA, type Modo } from './gioco'
@@ -27,24 +27,25 @@ async function via() {
   const resa = new Resa(tela), mondo = new Mondo(resa.R), atm = new Atmosfera(); mondo.q = PRESET[qn]; atm.vai(false, true)
   const cam = new T.PerspectiveCamera(60, innerWidth / innerHeight, .12, 40000); (cam as any)._reversedDepth = resa.rev; cam.rotation.order = 'YXZ'
   const F: any = { T, resa, mondo, atm, cam, U, PRESET, pronto: false, fps: [], scala: 1 }; (window as any).__fz = F
-  barra(.05); const ind = await (await fetch(BASE + 'indice.json')).json(); await mondo.base(); barra(.45)
-  const ogg = new Oggetti(mondo), vita = new Vita(mondo, ogg); await ogg.carica(); await vita.carica(); barra(.6); const gioco = new Gioco(mondo, vita, cam); gioco.prepara(ogg.citta.giro); const suoni = new Suoni()
+  arrivo.dillo = () => barra(.02 + .5 * Math.min(1, arrivo.conta / (mondo.q.fini ? 31 : 27))); barra(.02)
+  const ind = await fetch(BASE + 'indice.json').then(r => r.json()); await mondo.base()
+  const ogg = new Oggetti(mondo), vita = new Vita(mondo, ogg); await ogg.carica(); await vita.carica(); arrivo.dillo = () => {}; barra(.52); const gioco = new Gioco(mondo, vita, cam); gioco.prepara(ogg.citta.giro); const suoni = new Suoni(); suoni.musica = mem.g('musica') !== '0'
   Object.assign(F, { ogg, vita, gioco, suoni })
   // ---- collegamento condiviso: #v=x,y,z,rotta,inclinazione,campo&g=mezzo,x,z,rotta,vista&a=n
-  const H = new URLSearchParams(location.hash.slice(1)), num = (k: string) => (H.get(k) || '').split(',').map(Number), hv = num('v'), hg = (H.get('g') || '').split(','); const daLink = hv.length === 6 && hv.every(Number.isFinite) && ['piedi', 'bici', 'auto'].includes(hg[0]); let posaFoto: T.Vector3 | null = null
-  if (H.get('a') === 'n') atm.vai(true, true); if (daLink) { gioco.modo = hg[0] as Modo; gioco.vai(+hg[1] || hv[0], +hg[2] || hv[2], (+hg[3] || 0) * Math.PI / 180); gioco.vista = hg[4] === 't' ? 'terza' : 'prima' } else gioco.parti()
+  const H = new URLSearchParams(location.hash.slice(1)), num = (k: string) => (H.get(k) || '').split(',').map(Number), hv = num('v'), hg = (H.get('g') || '').split(','); const daLink = hv.length === 6 && hv.every(Number.isFinite) && ['piedi', 'bici', 'auto'].includes(hg[0]); if (hg[0] === 'auto') hg[0] = 'piedi'; let posaFoto: T.Vector3 | null = null
+  if (H.get('a') === 'n') atm.vai(true, true); if (daLink) { gioco.modo = hg[0] === 'bici' ? 'bici' : 'piedi'; gioco.vai(+hg[1] || hv[0], +hg[2] || hv[2], (+hg[3] || 0) * Math.PI / 180); gioco.vista = hg[4] === 't' ? 'terza' : 'prima' } else gioco.parti()
   gioco.evento = (n, d) => { ui.evento(n, d); if (n === 'urto') suoni.clic() }
   let scatto = false
   const ui = new Interfaccia(gioco, {
-    notte: b => { atm.vai(b); ui.stato() }, ènotte: () => atm.meta === 1, audio: b => { if (b !== undefined) { b ? suoni.accendi() : suoni.spegni() } return suoni.acceso },
+    notte: b => { atm.vai(b); ui.stato() }, ènotte: () => atm.meta === 1, audio: b => { if (b !== undefined) { b ? suoni.accendi() : suoni.spegni() } return suoni.acceso }, musica: b => { if (b !== undefined) { suoni.musica = b; mem.s('musica', b ? '1' : '0') } return suoni.musica },
     qualita: q => { if (q) { scelta = q; if (q !== 'auto') qn = q; else { cronometra(); segna() } mondo.q = PRESET[qn]; F.scala = 1; mem.s('qualita', q); if (mondo.q.fini) mondo.materialiFini() } return scelta }, grado: () => qn, scatta: () => { scatto = true }, campanello: () => { suoni.campanello(gioco.modo); vita.campanello() },
     link: () => { const p = cam.position, g = 180 / Math.PI, f = (v: number, n = 1) => +v.toFixed(n), y = Math.atan2(Math.sin(-cam.rotation.y), Math.cos(-cam.rotation.y)); return `${location.origin}${location.pathname}#v=${[f(p.x, 2), f(p.y, 2), f(p.z, 2), f(y * g, 2), f(cam.rotation.x * g, 2), f(cam.fov)].join()}&g=${[gioco.modo, f(gioco.x), f(gioco.z), f(gioco.rotta * g), gioco.vista[0]].join()}${atm.meta ? '&a=n' : ''}` },
-    teletrasporto: f => ui.buio(f, () => { gioco.aggiorna(0); const p = cam.position, su = p.y - mondo.suolo(p.x, p.z) > 20 || Math.hypot(p.x - PANORAMA.x, p.z - PANORAMA.z) < 150; return mondo.aspetta(p.x, p.z, su ? 1900 : 420) }) }); F.ui = ui; ui.percorso = ogg.citta.giro.map(p => [p[0], -p[1]])
+    teletrasporto: f => ui.buio(f, () => { gioco.aggiorna(0); return mondo.tutto(x => ui.attesa(x)) }) }); F.ui = ui; ui.percorso = ogg.citta.giro.map(p => [p[0], -p[1]])
   const oro = new Gruppo(campana(), 24, {}, mondo.scena); oro.m.userData.vivo = true; const sede = CAMPANE.map(c => { const q = vita.suolo.vicina(c.x, c.z, v => v !== 1) || [c.x, c.z]; return { k: c.k, x: q[0], z: q[1], y: mondo.quota(q[0], q[1]) } }); F.sede = sede
   const disegnaCampane = (tm: number, dt: number) => { oro.zero(); for (const s of sede) { if (ui.trovate.has(s.k)) continue; const d = Math.hypot(s.x - cam.position.x, s.z - cam.position.z); if (d < 260) oro.metti(s.x, s.y + 1.15 + Math.sin(tm * 1.7 + s.x) * .09, s.z, tm * 1.1, [1, 1, 1], 0, undefined, 0, 1.05, 1.05); if (dt && !gioco.volo && !gioco.fermo && Math.hypot(s.x - gioco.x, s.z - gioco.z) < (gioco.modo === 'piedi' ? 2.4 : 4.2) && Math.abs(s.y - gioco.y) < 5) { suoni.raccolta(); ui.raccogli(s.k) } } oro.fine() }
   // ---- per le prove automatiche: camera fissa, niente interfaccia
   F.guarda = (x: number, z: number, h: number, yaw: number, pitch: number, fov = 60) => { gioco.fermo = true; gioco.ferma(); gioco.x = x; gioco.z = z; document.body.classList.add('nudo'); cam.position.set(x, mondo.quota(x, z) + h, z); cam.fov = fov; cam.rotation.set(pitch * Math.PI / 180, -yaw * Math.PI / 180, 0, 'YXZ'); cam.updateProjectionMatrix() }
-  const primo = mondo.tasselli(ind, gioco.x, gioco.z, f => barra(.6 + .4 * f))
+  const primo = mondo.tasselli(ind, gioco.x, gioco.z, f => barra(.52 + .47 * f), null)               // si apre solo quando c'e' tutta la citta': niente che compare dopo
   document.addEventListener('visibilitychange', () => suoni.sospendi(document.hidden)); await primo
   if (daLink) { posaFoto = new T.Vector3(hv[0], hv[1], hv[2]); const base = gioco.vista === 'prima' ? 62 : 60; cam.fov = hv[5]; cam.position.copy(posaFoto); cam.rotation.set(hv[4] * Math.PI / 180, -hv[3] * Math.PI / 180, 0); F.fovFoto = hv[5]; void base; ui.scattaFoto(true, { yaw: hv[3] * Math.PI / 180, pitch: hv[4] * Math.PI / 180, zoom: 1 }) }
   let t0 = performance.now(), lenti = 0, veloci = 0, somma = 0, n = 0, primi = 0, attesa = 12, salito = 0, periodo = 1, prima = 0, fisso30 = false; const d3 = new T.Vector3(); let fotoFov = 0, eraFoto = false
@@ -63,7 +64,7 @@ async function via() {
     const ms = (g: Qualita) => { mondo.q = PRESET[g]; F.scala = 1; const t1 = performance.now(); let p = blocco(2) / 2; for (let i = 0; i < 9 && performance.now() - t1 < 1600; i++) { const w = blocco(2) / 2, fermo = w > p * .85; p = Math.min(p, w); if (fermo && i > 1) break } if (p > 60) return p; const v = [0, 1, 2].map(() => (blocco(8) - blocco(2)) / 6).sort((a, b) => a - b); return Math.max(.1, v[0]) }
     const M = F.cronometro = { media: ms('media'), alta: 0 }; qn = M.media < (tocco ? 9 : 10) ? 'media' : 'bassa'; if (!tocco && M.media < 5.5) { M.alta = ms('alta'); if (M.alta < 8) qn = 'alta' } mondo.q = PRESET[qn]; F.scala = s0
   }
-  if (scelta === 'auto' && !noto && !document.hidden) { if (!gioco.fermo) gioco.aggiorna(0); cronometra(); segna() } F.grado = () => qn; F.cronometra = cronometra; F.quadro = quadro; if (mondo.q.fini) mondo.materialiFini(); mondo.scalda(cam)
+  if (scelta === 'auto' && !noto && !document.hidden) { if (!gioco.fermo) gioco.aggiorna(0); cronometra(); segna() } F.grado = () => qn; F.cronometra = cronometra; F.quadro = quadro; await Promise.race([mondo.scalda(cam), new Promise(ok => setTimeout(ok, 5000))])
   // risoluzione e qualita' che si adattano: prima cala un poco la nitidezza, poi il grado; gli edifici non si tolgono mai
   const regola = (m: number) => {
     periodo = Math.min(periodo, m); if (fisso30 && m < .028) fisso30 = false
@@ -73,7 +74,7 @@ async function via() {
       prima = m; if (salito && n0 - salito < 5) attesa = Math.min(240, attesa * 2); salito = 0
       if (F.scala > minimo + .01) F.scala = Math.max(minimo, F.scala * .87)
       else if (scelta === 'auto' && qn !== 'bassa') { qn = GRADI[GRADI.indexOf(qn) - 1]; mondo.q = PRESET[qn]; F.scala = 1; segna() } }
-    else { lenti = 0; if (F.scala === 1 && scelta === 'auto' && qn === 'bassa' && !tentato && m < lim * .84 && mondo.pronti >= mondo.totale && ++comodi > 10) { tentato = true; qn = 'media'; mondo.q = PRESET[qn]; if (mondo.q.fini) mondo.materialiFini(); segna(); return }
+    else { lenti = 0; if (F.scala === 1 && scelta === 'auto' && qn === 'bassa' && !tentato && m < lim * .84 && mondo.pronti >= mondo.totale && ++comodi > 10) { tentato = true; qn = 'media'; mondo.q = PRESET[qn]; segna(); return }
       if (F.scala < 1 && (m < lim * .78 || m < periodo * 1.06) && ++veloci > attesa) { F.scala = Math.min(1, F.scala * 1.1); veloci = 0; salito = n0 } }
   }
   let n0 = 0, comodi = 0, tentato = false

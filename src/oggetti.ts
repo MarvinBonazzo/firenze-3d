@@ -51,7 +51,7 @@ export class Oggetti {
     // alberi vicini e loro sagome
     const tFog = { value: M.stratoAlfa(fo, 512) }; (tFog.value as T.Texture).anisotropy = 4; for (let k = 0; k < 8; k++) { const g = new Gruppo(F.albero(k), 400, { FOGLIE: '1' }, sc, true, { tFog }); this.alberi.push(g) }
     this.sagome(FA, tFog)
-    for (let k = 0; k < 3; k++) this.lamp.push(new Gruppo(F.lampione(k), 320, {}, sc))
+    for (let k = 0; k < 4; k++) this.lamp.push(new Gruppo(F.lampione(k), 320, {}, sc))
     const FO = [F.panchina(), F.bici(), F.motorino(), F.tavolo(), F.ombrellone(), null, F.fioriera(), F.cestino(), F.fontanella(), F.banco()]; FO.forEach((q, k) => this.arr.push(q ? new Gruppo(q, k === 3 || k === 2 || k === 1 ? 260 : 120, k === 2 ? { VERNICE: '1' } : {}, sc) : null as any))
     for (let k = 0; k < 3; k++) { const L = [3.7, 4.2, 4.6][k]; this.auto.push(new Gruppo(F.auto(k, true), 90, { VERNICE: '1', AUTO: '1', AUTOZ0: (-L / 2 + .72).toFixed(3), AUTOZ1: (L / 2 - .78).toFixed(3) }, sc)) }
     for (let k = 0; k < 8; k++) this.gente.push(new Gruppo(F.persona(k), 60, { PERSONE: '1' }, sc))
@@ -72,7 +72,7 @@ export class Oggetti {
   }
   private faiAloni(ci: any) {
     const L = this.L, n = L.x.length, m = ci.a.fx.length, P: number[] = [], K: number[] = []
-    for (let i = 0; i < n; i++) { const k = L.k[i], a = L.a[i], o = k === 0 ? 0 : k === 1 ? 0 : 1.45; P.push(L.x[i] + Math.cos(a) * o, L.y[i] + (k === 0 ? 4.35 : k === 1 ? -.35 : 8.4), L.z[i] - Math.sin(a) * o); const c = k === 2 ? [1, .80, .52] : [1, .62, .27]; K.push(...c, k === 2 ? 3.0 : 2.1) }
+    for (let i = 0; i < n; i++) { const k = L.k[i], a = L.a[i], o = k === 2 ? 1.45 : 0; P.push(L.x[i] + Math.cos(a) * o, L.y[i] + (k === 0 ? 4.35 : k === 1 ? -.35 : k === 3 ? 4.2 : 8.4), L.z[i] - Math.sin(a) * o); const c = k === 2 ? [1, .80, .52] : [1, .62, .27]; K.push(...c, k === 2 ? 3.0 : 2.1) }
     for (let i = 0; i < m; i++) { P.push(ci.a.fx[i] / 3, ci.a.fy[i] / 20, -ci.a.fn[i] / 3); const w = caso(i), c = ci.a.fk[i] ? [1, .66 + .12 * w, .30 + .2 * w] : [.95, .92, .85]; K.push(...c, 2.6 + 1.6 * caso(i, 2)) }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('iK', new T.Float32BufferAttribute(K, 4))
     this.aloni = new T.Points(g, materiale(S.VS_ALO, S.FS_ALO, { transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendEquation: T.AddEquation, depthWrite: false, u: { uPx: { value: 700 } } })); this.aloni.frustumCulled = false; this.aloni.renderOrder = 60; this.M.scena.add(this.aloni)

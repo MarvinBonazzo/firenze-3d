@@ -18,6 +18,12 @@ export const FOTO: [string, string, string, string][] = [
     "https://commons.wikimedia.org/wiki/File:Fa%C3%A7ade_cath%C3%A9drale_Florence.jpg"
   ],
   [
+    "Firenze Basilica di San Lorenzo Esterno Facciata 2",
+    "Zairon",
+    "CC BY 4.0",
+    "https://commons.wikimedia.org/wiki/File:Firenze_Basilica_di_San_Lorenzo_Esterno_Facciata_2.jpg"
+  ],
+  [
     "Firenze Basilica di San Miniato al Monte Esterno Facciata 8",
     "Zairon",
     "CC BY 4.0",
@@ -34,6 +40,12 @@ export const FOTO: [string, string, string, string][] = [
     "Zairon",
     "CC BY 4.0",
     "https://commons.wikimedia.org/wiki/File:Firenze_Basilica_di_Santa_Maria_Novella_Esterno_Facciata_08.jpg"
+  ],
+  [
+    "Firenze Basilica di Santa Maria del Carmine Esterno Facciata 1",
+    "Zairon",
+    "CC BY 4.0",
+    "https://commons.wikimedia.org/wiki/File:Firenze_Basilica_di_Santa_Maria_del_Carmine_Esterno_Facciata_1.jpg"
   ],
   [
     "Firenze Battistero di San Giovanni Esterno 07",
@@ -54,10 +66,70 @@ export const FOTO: [string, string, string, string][] = [
     "https://commons.wikimedia.org/wiki/File:Firenze_Battistero_di_San_Giovanni_Esterno_09.jpg"
   ],
   [
+    "Firenze Chiesa dei San Salvatori in Ognissanti Esterno Facciata 1",
+    "Zairon",
+    "CC BY 4.0",
+    "https://commons.wikimedia.org/wiki/File:Firenze_Chiesa_dei_San_Salvatori_in_Ognissanti_Esterno_Facciata_1.jpg"
+  ],
+  [
+    "Firenze Chiesa di San Frediano in Cestello Esterno Facciata 1",
+    "Zairon",
+    "CC BY 4.0",
+    "https://commons.wikimedia.org/wiki/File:Firenze_Chiesa_di_San_Frediano_in_Cestello_Esterno_Facciata_1.jpg"
+  ],
+  [
+    "Firenze Palazzo Pitti Esterno 2",
+    "Zairon",
+    "CC BY 4.0",
+    "https://commons.wikimedia.org/wiki/File:Firenze_Palazzo_Pitti_Esterno_2.jpg"
+  ],
+  [
     "Firenze Palazzo Vecchio Esterno Lato Ovest 5",
     "Zairon",
     "CC BY 4.0",
     "https://commons.wikimedia.org/wiki/File:Firenze_Palazzo_Vecchio_Esterno_Lato_Ovest_5.jpg"
+  ],
+  [
+    "Firenze Piazza di Santa Maria Novella 13",
+    "Zairon",
+    "CC BY 4.0",
+    "https://commons.wikimedia.org/wiki/File:Firenze_Piazza_di_Santa_Maria_Novella_13.jpg"
+  ],
+  [
+    "Firenze, colonna dell'abbondanza (o della dovizia), 00",
+    "Sailko",
+    "CC BY 3.0",
+    "https://commons.wikimedia.org/wiki/File:Firenze,_colonna_dell%27abbondanza_(o_della_dovizia),_00.jpg"
+  ],
+  [
+    "Firenze, san marco, facciata 02",
+    "Sailko",
+    "CC BY 3.0",
+    "https://commons.wikimedia.org/wiki/File:Firenze,_san_marco,_facciata_02.jpg"
+  ],
+  [
+    "Piazza della Repubblica, Palazzo dell'Arcone di Piazza, data 1895, dopo restauri 2022, 01",
+    "Sailko",
+    "CC BY 3.0",
+    "https://commons.wikimedia.org/wiki/File:Piazza_della_Repubblica,_Palazzo_dell%27Arcone_di_Piazza,_data_1895,_dopo_restauri_2022,_01.jpg"
+  ],
+  [
+    "Piazza della repubblica 2-3-4, palazzo delle giubbe rosse, 01",
+    "Sailko",
+    "CC BY 3.0",
+    "https://commons.wikimedia.org/wiki/File:Piazza_della_repubblica_2-3-4,_palazzo_delle_giubbe_rosse,_01.jpg"
+  ],
+  [
+    "Piazza della repubblica 7, palazzo savoia 01",
+    "Sailko",
+    "CC BY 3.0",
+    "https://commons.wikimedia.org/wiki/File:Piazza_della_repubblica_7,_palazzo_savoia_01.jpg"
+  ],
+  [
+    "Piazza della repubblica, palazzo della rinascente (palazzo del trianon) 01",
+    "Sailko",
+    "CC BY 3.0",
+    "https://commons.wikimedia.org/wiki/File:Piazza_della_repubblica,_palazzo_della_rinascente_(palazzo_del_trianon)_01.jpg"
   ],
   [
     "Ponte vecchio 11r, bottega 01",
@@ -150,12 +222,6 @@ export const FOTO: [string, string, string, string][] = [
     "https://commons.wikimedia.org/wiki/File:Via_dei_servi_14,_casa_dell%27arte_della_lana_01.jpg"
   ],
   [
-    "Via dei servi 14, casa dell'arte della lana 02 portale",
-    "Sailko",
-    "CC BY 3.0",
-    "https://commons.wikimedia.org/wiki/File:Via_dei_servi_14,_casa_dell%27arte_della_lana_02_portale.jpg"
-  ],
-  [
     "Via dei servi 16, casa dell'arte della lana 01",
     "Sailko",
     "CC BY 3.0",
@@ -168,40 +234,16 @@ export const FOTO: [string, string, string, string][] = [
     "https://commons.wikimedia.org/wiki/File:Via_dei_servi_18,_casa_bettoni.jpg"
   ],
   [
-    "Via dei servi 19, casa con stemma 01",
-    "Sailko",
-    "CC BY 3.0",
-    "https://commons.wikimedia.org/wiki/File:Via_dei_servi_19,_casa_con_stemma_01.jpg"
-  ],
-  [
-    "Via dei servi 19, casa con stemma 03 portalino",
-    "Sailko",
-    "CC BY 3.0",
-    "https://commons.wikimedia.org/wiki/File:Via_dei_servi_19,_casa_con_stemma_03_portalino.jpg"
-  ],
-  [
     "Via dei servi 22, casa pratesi 02",
     "Sailko",
     "CC BY 3.0",
     "https://commons.wikimedia.org/wiki/File:Via_dei_servi_22,_casa_pratesi_02.jpg"
   ],
   [
-    "Via dei servi 22, casa pratesi 03 stemma medici con collare del toso d'oro e motto haec virtus",
-    "Sailko",
-    "CC BY 3.0",
-    "https://commons.wikimedia.org/wiki/File:Via_dei_servi_22,_casa_pratesi_03_stemma_medici_con_collare_del_toso_d%27oro_e_motto_haec_virtus.jpg"
-  ],
-  [
     "Via dei servi 26, casa dell'arte della lana 01",
     "Sailko",
     "CC BY 3.0",
     "https://commons.wikimedia.org/wiki/File:Via_dei_servi_26,_casa_dell%27arte_della_lana_01.jpg"
-  ],
-  [
-    "Via dei servi 26, casa dell'arte della lana 02 portale",
-    "Sailko",
-    "CC BY 3.0",
-    "https://commons.wikimedia.org/wiki/File:Via_dei_servi_26,_casa_dell%27arte_della_lana_02_portale.jpg"
   ],
   [
     "Via dei servi 27, casa dei servi di maria, 01",

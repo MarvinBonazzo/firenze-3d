@@ -126,7 +126,7 @@ def lib(x, n, d):
     return all((x - a) ** 2 + (n - b) ** 2 > d * d for i in (-1, 0, 1) for j in (-1, 0, 1) for a, b in occL.get((c[0] + i, c[1] + j), ()))
 LA = []
 def metti(x, n, y, k, a):
-    if math.hypot(x - 693, n + 1083) < 13: return          # niente pali davanti al punto panoramico
+    if math.hypot(x - 693, n + 1083) < 13 or math.hypot(x + 88.8, n - 203.4) < 9: return          # niente pali davanti al punto panoramico
     occL.setdefault((int(x // 16), int(n // 16)), []).append((x, n)); LA.append((x, n, y, k, a))
 VIE = sorted(G["vie"], key=lambda v: -v[1]); DK = np.load(f"{CACHE}/alti.npz")["h"] if os.path.exists(f"{CACHE}/alti.npz") else np.zeros((VH, VW), np.float32)
 def suolo(x, n):          # impalcato del ponte se c'e', altrimenti terreno
@@ -166,6 +166,11 @@ for e in osm("nodi_vicini"):
     if e["tags"].get("highway") == "street_lamp":
         x, n = map(float, da_lonlat(e["lon"], e["lat"]))
         if VX0 < x < VX1 and VN0 < n < VN1 and lib(x, n, 9) and not cel(edi, x, n, 2) and not cel(acqua, x, n): metti(x, n, float(ter(x, n)), 0, 0)
+# Piazza della Repubblica ha i suoi candelabri a globi; in Piazza della Signoria niente pali davanti a Loggia, statue e Palazzo Vecchio
+from shapely.geometry import Polygon as _Pg
+_rep, _sig = _Pg([(-205, -128), (-118, -128), (-118, -248), (-205, -248)]), _Pg([(-52, -462), (12, -455), (18, -372), (-30, -372), (-52, -420)])
+LA = [q for q in LA if not (q[3] != 1 and (_rep.contains(Point(q[0], q[1])) or _sig.contains(Point(q[0], q[1]))))]
+for _x, _n in [(-193.5, -188.3 + d) for d in (-38, -15, 15, 38)] + [(-124.5, -202), (-124.5, -232), (-124.5, -155), (-160, -226.5)]: LA.append((_x, _n, float(ter(_x, _n)), 3, .4))
 LA = np.array(LA)
 # sui ponti i lampioni stanno ai lati, contro la spalletta: mai in mezzo alla carreggiata
 import pickle
@@ -232,7 +237,7 @@ for nm, cl, bici, auto, ow, sca, pon, ids, wid in G["vie"]:
             if bordo and bordo > (3.4 if not mot else 2.6) and rng.random() < (.3 if z else .62):
                 q = bordo - (1.15 if not mot else 1.1); X, N = a.x - un * s * q, a.y + ux * s * q; an = math.atan2(un, ux)
                 if mot: add(X, N, an + s * 1.45 + rng.uniform(-.12, .12), 2); d += 1.05
-                else: add(X, N, an + (0 if s < 0 else math.pi), 5); d += 5.6
+                else: d += 5.6                                              # niente automobili in citta'
             else: d += 4 + rng.random() * 9
 # mercato di San Lorenzo e Porcellino
 for nome, tot in (("Via dell'Ariento", 34), ("Piazza del Mercato Centrale", 8)):
@@ -303,7 +308,7 @@ def cammino(a, b):
     P = [b]; K_ = []
     while P[-1] != a: i, k = pr[P[-1]]; P.append(i); K_.append(k)
     return P[::-1], K_[::-1]
-T_ = [("Piazza del Duomo", -40, -62), ("Via dei Calzaiuoli", -60, -120), ("Via dei Calzaiuoli", -53, -345), ("Piazza della Signoria", -51, -364), ("Piazzale degli Uffizi", -12, -454), ("Piazzale degli Uffizi", -45, -589),
+T_ = [("Lungarno Anna Maria Luisa de' Medici", -58, -596), ("Lungarno degli Archibusieri", -101, -570), ("Via Por Santa Maria", -190, -520), ("Via Por Santa Maria", -125, -370), ("Via Calimala", -124, -300), ("Piazza della Repubblica", -140, -200), ("Via Roma", -127, -60), ("Piazza del Duomo", -40, -62), ("Via dei Calzaiuoli", -60, -120), ("Via dei Calzaiuoli", -53, -345), ("Piazza della Signoria", -51, -364), ("Piazzale degli Uffizi", -12, -454), ("Piazzale degli Uffizi", -45, -589),
       ("Lungarno degli Archibusieri", -101, -570), ("Ponte Vecchio", -225, -620), ("Via dei Bardi", -200, -690), ("Lungarno Torrigiani", 60, -790), ("Lungarno Serristori", 450, -870), ("Lungarno Serristori", 600, -890), ("Lungarno Benvenuto Cellini", 950, -950), ("Piazza Francesco Ferrucci", 1190, -960),
       ("Viale Michelangiolo", 1330, -1150), ("Viale Michelangiolo", 1310, -1400), ("Viale Michelangiolo", 1000, -1230), ("Piazzale Michelangelo", 735, -1090)]
 W_ = [vicino(x, n, nm if nm in G["nomi"] and nm != "Piazza della Signoria" else None) for nm, x, n in T_]; giro, vk = [W_[0]], []
@@ -317,8 +322,16 @@ for a, b, k in zip(giro[:-1], giro[1:], vk):
     if not seq or seq[-1][0] != nm: seq.append([nm, 0, set()])
     seq[-1][1] += l; seq[-1][2].add({0: "vietata", 1: "a mano", 2: "sì"}[v[2]] + (" contromano" if (v[4] == 1 and v[7].index(a) > v[7].index(b)) else ""))
 for s in seq: print("   ", s[0], round(s[1]), "m", s[2])
-gp = nodi[giro]; log("percorso", round(LineString(gp).length), "m")
+# la mappa fa passare il lungarno dentro lo spigolo degli Uffizi: il percorso gira all'esterno, in mezzo alla strada
+_uf = Polygon([(-65.7, -586.5), (-68.1, -594.0), (-17.2, -609.1), (-10.0, -590.0)]).buffer(2.0); gp = []
+for p_, q_ in zip(nodi[giro][:-1], nodi[giro][1:]):
+    l_ = LineString([p_, q_]); k_ = max(1, int(l_.length // 2)) if l_.intersects(_uf) else 1
+    gp += [np.array(p_) + (np.array(q_) - np.array(p_)) * j / k_ for j in range(k_)]
+gp.append(nodi[giro][-1]); gp = np.array([_uf.exterior.interpolate(_uf.exterior.project(Point(*p_))).coords[0] if _uf.contains(Point(*p_)) else tuple(p_) for p_ in gp])
+gp = gp[np.r_[True, np.hypot(*np.diff(gp, axis=0).T) > .4]]; log("percorso", round(LineString(gp).length), "m")
 json.dump([[nm, round(l), sorted(s)] for nm, l, s in seq], open(f"{CACHE}/percorso_verifica.json", "w"), ensure_ascii=False)
+# niente tavolini, bici o vasi in mezzo al percorso guidato
+_lg = LineString(gp); _v = np.array([_lg.distance(Point(*q[:2])) for q in O]); print('oggetti tolti dal percorso:', int((_v < 2.3).sum())); O = O[_v >= 2.3]
 # ================= uscita
 vie = [[v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]] for v in G["vie"]]
 json_meta = dict(nomi=G["nomi"], vie=vie, giro=[[float(a), float(b)] for a, b in gp], tram=tram, linee=linee, fermate=ferm, negozi=NG)

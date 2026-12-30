@@ -1,11 +1,13 @@
 # Firenze 3D
 
-Il centro di Firenze in 3D nel browser: a piedi, in bici o in auto, con il sole o di notte con le luci accese. In scala reale, con i dislivelli veri, fino al panorama di Piazzale Michelangelo.
+Il centro di Firenze in 3D nel browser: a piedi o in bici, con il sole o di notte con le luci accese. In scala reale, con i dislivelli veri, fino al panorama di Piazzale Michelangelo.
 
+![Dal Lungarno, con Ponte Vecchio a sinistra](immagini/lungarno.jpg)
+![Lo stesso punto di notte](immagini/lungarno-notte.jpg)
 ![Il panorama dal Piazzale](immagini/panorama-soleggiato.jpg)
-![Lo stesso panorama di notte](immagini/panorama-notte.jpg)
-![Piazza del Duomo](immagini/duomo.jpg)
-![Le botteghe di Ponte Vecchio](immagini/ponte-vecchio.jpg)
+![Il panorama di notte](immagini/panorama-notte.jpg)
+![Piazza della Repubblica](immagini/repubblica.jpg)
+![Santa Maria Novella](immagini/santa-maria-novella.jpg)
 
 **Apri il sito:** https://marvinbonazzo.github.io/firenze-3d/
 
@@ -16,7 +18,8 @@ Il centro di Firenze in 3D nel browser: a piedi, in bici o in auto, con il sole 
 | Shift | Più veloce |
 | Mouse | Guarda intorno |
 | Rotella | Vola sopra i tetti e torna giù |
-| 1 2 3 | A piedi, bici, auto |
+| 1 2 | A piedi, in bici |
+| L | Mostra o nasconde il menu dei luoghi |
 | N | Soleggiato o Notte |
 | B | Campanello |
 | V | Prima o terza persona |
@@ -45,8 +48,10 @@ npm run dev
 - Comune di Firenze, Open Data (LiDAR 2023, alberi, ponti, muri, arredi): CC BY 4.0, dati rielaborati
 - © OpenStreetMap contributors: [ODbL 1.0](https://www.openstreetmap.org/copyright). I dati della città ricavati da OpenStreetMap, in `public/d`, restano sotto ODbL
 - Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved
-- Facciate, botteghe e monumenti: 43 foto di Wikimedia Commons (Sailko, CC BY 3.0; Zairon, CC BY 4.0; Jebulon e Álvaro de la Paz Franco, CC0), raddrizzate, ritagliate e ripulite. Elenco completo con i link in [src/foto.ts](src/foto.ts) e nei Crediti del sito
+- Facciate, botteghe, chiese e monumenti: 50 foto di Wikimedia Commons (Sailko, CC BY 3.0; Zairon, CC BY 4.0; Jebulon e Álvaro de la Paz Franco, CC0), raddrizzate, ritagliate e ripulite. Elenco completo con i link in [src/foto.ts](src/foto.ts) e nei Crediti del sito
 - Foto aeree 2023: Regione Toscana, CC BY 4.0, rielaborate
+- Statue: scansioni 3D di calchi storici dello Statens Museum for Kunst (Copenaghen), pubblico dominio, da Wikimedia Commons; alleggerite, combinate e rimesse in posa
+- Musica: “Morning”, “Canon in D for Two Renaissance Harps”, “Suonatore di Liuto”, “Midnight Tale” di Kevin MacLeod ([incompetech.com](https://incompetech.com)), CC BY 4.0; ricodificate, volume uniformato
 - Superfici e nuvole: Poly Haven, CC0
 - Foglie degli alberi: ambientCG, CC0
 - Motore 3D: Three.js, MIT

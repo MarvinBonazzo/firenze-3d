@@ -148,6 +148,8 @@ citt = (np.arange(VW)[None] + VX0 > -1050) & (np.arange(VW)[None] + VX0 < 700) &
 terra &= (ndi.maximum_filter(NDV, 3) > .07) & ((NDV > .27) | ~ndi.binary_dilation(str1, iterations=6))      # erba solo dove l'infrarosso la vede
 bordi = (tc["m"] & ~acq1)                                      # rive e barre dell'Arno
 gr = np.where(ver1 > 0, ver1, np.where(terra, 7, 0)).astype(np.uint8); gr[bordi] = 8; gr[str1 | edi1 & (ver1 == 0)] = 0; gr[(ndi.gaussian_filter(np.hypot(gx, gy), 1) > .48) & str1 & ~edi1 & ~acq1 & (ndi.maximum_filter(NDV, 11) > .10) & (ndi.uniform_filter(edi1.astype(np.float32), 9) < .15)] = 7      # scarpate dentro le piazze: siepi e terra, non lastricato in salita
+from PIL import Image as _I, ImageDraw as _D
+_m = _I.new("L", (VW, VH), 0); _D.Draw(_m).polygon([(x - VX0, VN1 - n) for x, n in PIAZZA_SMN[:3] + [(-530, 103), (-500, 103)] + PIAZZA_SMN[6:]], fill=1); gr[np.asarray(_m) > 0] = 0          # le aiuole vere sono modelli
 log("verde totale", (gr > 0).sum())
 # ---- distanze con segno
 def sdf(m, k): return (ndi.distance_transform_edt(m) - ndi.distance_transform_edt(~m)) / k

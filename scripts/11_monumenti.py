@@ -1,12 +1,16 @@
 """Monumenti modellati a mano, via codice, sulle misure del LiDAR e delle piante OpenStreetMap.
 Uso: 11_monumenti.py [nome ...]   Scrive public/d/m_<nome>.fz e in cache monumenti.json, ponti.json, alti.npz, collisioni_extra.pkl"""
-import sys, json, pickle, os, time
+import sys, json, pickle, os, time, re, pyproj
 from comune import *
 from modello import *
 from pacco import scrivi
+from chiese import *
 from shapely.geometry import LineString, Point, box
 ter = T5.Terreno(); IMP = json.load(open(f"{CACHE}/impronte.json"))
 g_ = lambda x, n: float(ter(x, n))
+_TR = pyproj.Transformer.from_crs(4326, 25832, always_xy=True)
+def _metri(lon, lat): x, n = _TR.transform(lon, lat); return x - E0, n - N0
+LUMI = []          # lampade dei loggiati: solo per la luce precalcolata
 LIBERO, BLOCCO, IMPALCATI = [], [], []           # correzioni alle collisioni e superfici calpestabili sopra il terreno
 FATTI = {}
 def monumento(f): FATTI[f.__name__] = f; return f
@@ -219,8 +223,8 @@ def palazzovecchio():
     M.luce = (150, 12); P = np.array([(5.6, -404.5), (-1.7, -445.2), (1.0, -445.5), (7.8, -405.0)]); P = np.array([lungo(PVA, PVB, 4) + [-4.2, .8], lungo(PVA, PVB, 45) + [-4.2, .8], lungo(PVA, PVB, 45), lungo(PVA, PVB, 4)]); scala_piani(M, P, g_(0, -425), 3, .36)
     zp = g_(0, -425) + .48; IMPALCATI.append((P, zp))
     for s, h, zb, w_ in ((30.9, 5.17, 1.9, 0), (42.4, 5.05, 2.0, 0)):
-        p = lungo(PVA, PVB, s) + [-2.6, .5]; M.scatola(p, ang, 1.9, 1.9, zp, zp + zb, MARMO); M.scatola(p, ang, 2.2, 2.2, zp, zp + .3, MARMO); david(M, p, zp + zb, h, ang - 90) if s < 35 else ercole(M, p, zp + zb, h, ang - 90); BLOCCO.append(rettangolo(p, ang, 2.2, 2.2))
-    p = np.array([2.7, -411.2]) + [-1.6, 0]; M.scatola(p, ang, 1.3, 1.3, zp, zp + 2.6, MARMO); M.statua(*p, zp + 2.6, 2.3, w=1, ang=-100); p = np.array([1.0, -408.0]); M.scatola(p, ang, 1.2, 1.2, zp, zp + 1.7, SERENA); M.scatola(p, ang, .8, .7, zp + 1.7, zp + 2.6, STATUA); M.sfera(p[0] - .3, p[1], zp + 2.9, .42, STATUA)
+        p = lungo(PVA, PVB, s) + [-2.6, .5]; M.scatola(p, ang, 1.9, 1.9, zp, zp + zb, MARMO); M.scatola(p, ang, 2.2, 2.2, zp, zp + .3, MARMO); M.scan("david" if s < 35 else "ercole", *p, zp + zb, h, 169); BLOCCO.append(rettangolo(p, ang, 2.2, 2.2))
+    p = np.array([2.7, -411.2]) + [-1.6, 0]; M.scatola(p, ang, 1.3, 1.3, zp, zp + .4, MARMO); M.tornio(*p, [(.55, zp + .4), (.45, zp + .7), (.42, zp + 2.0), (.62, zp + 2.3), (.62, zp + 2.45)], 12, SERENA); M.scan("giuditta", *p, zp + 2.45, 2.36, 169, 1); p = np.array([1.0, -408.0]); M.scatola(p, ang, 1.2, 1.2, zp, zp + 1.7, SERENA); M.scan("marzocco", *p, zp + 1.7, 1.35, 169, 2)
     return M
 def david(M, p, z, h, ang, w=0):
     """figura in contrapposto: gambe, busto, braccio alzato con la fionda, testa girata"""
@@ -258,23 +262,47 @@ def figura(M, x, n, z, h, m=STATUA, ang=0., w=0, seme=0):
         M.tri(V, np.zeros((len(V), 2)), m, I, np.array(N), w)
     tubo((lt * .135, 0, .775), (lt * .175, .02, .62), .040, .034); tubo((lt * .175, .02, .62), (lt * .06, .125, .60), .034, .024); tubo((-lt * .135, 0, .775), (-lt * .165, -.01, .61), .040, .034); tubo((-lt * .165, -.01, .61), (-lt * .15, .06, .47), .033, .024)
     tubo((0, .012, .895), (lt * .006, .022, .945), .047, .049); tubo((0, .035, .87), (0, .06, .845), .028, .016)
-def ercole(M, p, z, h, ang):
+def ercole_vecchio(M, p, z, h, ang):
     david(M, p, z, h, ang); o = np.asarray(p, float); M.statua(o[0] - .4, o[1] - .7, z, h * .55, STATUA); 
 @monumento
 def signoria():
     z = 50.0; M = Mo("signoria", 0, -400, z, (150, 14))
-    # fontana del Nettuno
-    p = np.array([-2.0, -396.0]); g = g_(*p); M.tornio(*p, [(5.6, g - .5), (5.6, g + .18), (5.2, g + .18), (5.2, g + .34), (4.7, g + .34), (4.5, g + 1.25), (4.85, g + 1.4), (4.6, g + 1.42), (4.2, g + .75), (.1, g + .75)], 8, MARMO, 22.5, False); M.tornio(*p, [(4.25, g + 1.12), (.1, g + 1.12)], 8, VETRATA, 22.5, False)
-    M.scatola(p, 35, 2.0, 2.0, g + .6, g + 2.7, MARMO); M.scatola(p, 35, 2.4, 2.4, g + 2.6, g + 3.0, MARMO); david(M, p, g + 3.0, 5.6, -120); 
-    for k in range(8): t = R_(22.5 + k * 45); M.statua(p[0] + math.cos(t) * 4.9, p[1] + math.sin(t) * 4.9, g + 1.35, 1.7, w=1, ang=k * 45)
-    BLOCCO.append(poligono(*p, 5.2, 8, 22.5)); cavallo(M, np.array([8.6, -371.0]), g_(8.6, -371), -120, 4.4, 4.4)
+    # fontana del Nettuno: vasca ottagona di marmo mischio, carro con i cavalli marini, bronzi sul bordo
+    p = np.array([5.1, -396.3]); g = 50.15; M.tornio(*p, [(6.3, g - .5), (6.3, g + .12), (5.9, g + .12), (5.9, g + .26), (5.45, g + .26), (5.25, g + 1.15), (5.55, g + 1.32), (5.3, g + 1.36), (4.9, g + .75), (.1, g + .75)], 8, MARMO, 22.5, False); M.tornio(*p, [(.1, g + 1.08), (4.95, g + 1.08)], 8, STATUA, 22.5, False, w=3)
+    for k in range(8): a_ = R_(k * 45); c = p + np.array([math.cos(a_), math.sin(a_)]) * 5.02; M.scatola(c, k * 45, .10, 2.6, g + .42, g + 1.0, INTON, w=107); c = p + np.array([math.cos(a_ + .39), math.sin(a_ + .39)]) * 5.35; M.scatola(c, k * 45 + 22.5, .9, 1.1, g + .2, g + 1.5, MARMO)
+    M.tornio(*p, [(1.95, g + .6), (2.1, g + 1.25), (1.5, g + 1.5), (1.15, g + 1.9), (1.2, g + 2.0)], 14, MARMO); M.scatola(p, 200, 1.7, 1.7, g + 1.2, g + 2.05, MARMO); M.scan("nettuno", *p, g + 2.0, 5.6, 200)
+    for k, (d_, w_) in enumerate(((165, 1), (185, 0), (215, 0), (235, 1))): a_ = R_(d_); c = p + np.array([math.cos(a_), math.sin(a_)]) * 2.75; M.scan("testacavallo", *c, g + .85, 1.75, d_, 1 if w_ else 0)
+    for k in range(4): a_ = R_(45 + 90 * k); c = p + np.array([math.cos(a_), math.sin(a_)]) * 5.45; M.scan("fiume", *c, g + 1.4, 1.45, 45 + 90 * k + (60 if k % 2 else -60), 1, ripiego="lorenzo", sx=-1 if k % 2 else 1)
+    for k in range(8): a_ = R_(45 * k + 22.5 + 11); c = p + np.array([math.cos(a_), math.sin(a_)]) * 5.75; M.scan("satiro", *c, g + .26, 1.35, 45 * k + 22.5 + 11, 1)
+    BLOCCO.append(poligono(*p, 6.0, 8, 22.5)); cavallo(M, np.array([8.8, -372.0]), 50.15, -120, 3.6, 4.6)
     # Marzocco e lapide di Savonarola
     q = np.array([-13.0, -392.0]); M.tornio(*q, [(1.0, g_(*q) + .03), (.01, g_(*q) + .035)], 20, SERENA); return M
-def cavallo(M, p, z, ang, zb, h):
-    """monumento equestre in bronzo su basamento di marmo"""
-    M.scatola(p, ang, 5.2, 2.7, z - .3, z + .5, MARMO); M.scatola(p, ang, 4.4, 2.0, z + .5, z + zb - .4, MARMO); M.scatola(p, ang, 4.9, 2.4, z + zb - .4, z + zb, MARMO); f = np.array([math.cos(R_(ang)), math.sin(R_(ang))]); d = np.array([-f[1], f[0]]); p = np.asarray(p, float); z = z + zb; BLOCCO.append(rettangolo(p, ang, 5.2, 2.7)); W = dict(w=1, det=False)
-    for a, b in ((1.05, .38), (1.25, -.38), (-1.0, .38), (-1.15, -.38)): M.scatola(p + f * a + d * b, ang, .28, .24, z, z + 1.6, STATUA, **W)
-    M.scatola(p, ang, 2.9, .95, z + 1.45, z + 2.5, STATUA, **W); M.scatola(p + f * 1.45, ang, .8, .55, z + 2.1, z + 3.3, STATUA, **W); M.scatola(p + f * 1.95, ang, 1.0, .42, z + 2.9, z + 3.4, STATUA, **W); M.scatola(p - f * 1.6, ang, .35, .3, z + 1.0, z + 2.4, STATUA, **W); M.statua(*(p - f * .1), z + 2.0, 2.6, w=1, ang=ang + 90, det=False)
+def cavallo(M, p, z, ang, zb, h, ril=True):
+    """monumento equestre in bronzo su basamento di marmo con rilievi"""
+    p = np.asarray(p, float); M.scatola(p, ang, 6.0, 3.5, z - .3, z + .18, SERENA); M.scatola(p, ang, 5.4, 2.9, z + .18, z + .5, MARMO); M.scatola(p, ang, 4.7, 2.15, z + .5, z + .8, MARMO); M.scatola(p, ang, 4.4, 1.9, z + .8, z + zb - .45, MARMO); M.cornice(rettangolo(p, ang, 4.4, 1.9), z + zb - .45, .3, .28, MARMO); M.scatola(p, ang, 4.7, 2.2, z + zb - .15, z + zb, MARMO); BLOCCO.append(rettangolo(p, ang, 5.6, 3.1))
+    f = np.array([math.cos(R_(ang)), math.sin(R_(ang))]); d = np.array([-f[1], f[0]])
+    if ril:
+        for e in (-1, 1): M.scatola(p + d * e * .95, ang, 3.0, .08, z + 1.15, z + zb - .75, STATUA, w=1); M.scatola(p + d * e * .97, ang, 3.25, .06, z + 1.03, z + zb - .63, MARMO)
+        for e in (-1, 1): M.scatola(p + f * e * 2.2, ang, .08, 1.1, z + 1.15, z + zb - .75, STATUA, w=1)
+    M.scan("cavallo", *(p + f * .1), z + zb, h, ang, 1)
+def crociera(M, q, z0, z1, mat, nerv=None, n=10):
+    """volta a crociera sul quadrilatero q (a, b, c, d in senso orario o antiorario), imposta a z0 e colmo a z1, con costoloni"""
+    a, b, c, d = [np.array(p, float) for p in q]; g = np.sin(np.linspace(-math.pi / 2, math.pi / 2, n + 1)); H = z1 - z0; h = lambda u, v: z0 + H * max(1 - u * u, 1 - v * v, 0) ** .5; pt = lambda u, v: np.r_[(a * (1 - u) * (1 - v) + b * (1 + u) * (1 - v) + c * (1 + u) * (1 + v) + d * (1 - u) * (1 + v)) / 4, h(u, v)]
+    eu, ev = (b - a) / 2, (d - a) / 2; lu, lv = np.linalg.norm(eu), np.linalg.norm(ev)
+    def norma(u, v, asse):           # normale verso il basso della vela a cui appartiene il triangolo
+        t, e, l = (u, eu, lu) if asse == 0 else (v, ev, lv); r = math.sqrt(max(1 - t * t, 1e-6)); m = np.r_[-e / l * t * H / l, -r]; return m / np.linalg.norm(m)
+    for i in range(n):
+        for j in range(n):
+            Q = [(g[i], g[j]), (g[i + 1], g[j]), (g[i + 1], g[j + 1]), (g[i], g[j + 1])]; dg = (i + j == n - 1); T = ([0, 1, 3], [1, 2, 3]) if dg else ([0, 1, 2], [0, 2, 3])
+            for t in T:
+                P = [pt(*Q[k]) for k in t]; m = np.mean([Q[k] for k in t], 0); ax = 0 if abs(m[0]) < abs(m[1]) else 1; N = [norma(*Q[k], ax) for k in t]; f = np.cross(P[1] - P[0], P[2] - P[0]); I = [0, 1, 2] if f @ np.sum(N, 0) > 0 else [0, 2, 1]
+                M.tri(P, [[p[0] + 900, p[1] + 900] for p in P], mat, I, np.array(N), w=98 if mat == INTON else None)
+    if nerv is not None:
+        for s_ in (1, -1):
+            Q = [pt(t, t * s_) for t in np.linspace(-1, 1, 15)]
+            for k in range(14):
+                e = Q[k + 1] - Q[k]; l = np.array([-e[1], e[0], 0]); l = l / np.linalg.norm(l) * .17; dn = np.array([0, 0, .22]); A, B = Q[k], Q[k + 1]
+                M.quad(A - l - dn, B - l - dn, B + l - dn, A + l - dn, nerv, N=np.array([0, 0, -1.])); M.quad(A - l, B - l, B - l - dn, A - l - dn, nerv, N=-l / .17); M.quad(B + l, A + l, A + l - dn, B + l - dn, nerv, N=l / .17)
 @monumento
 def lanzi():
     a, b, c, d = [np.array(q) for q in ((-44.2, -426.8), (-7.8, -440.9), (-11.9, -452.4), (-48.7, -439.8))]; z = 49.7; M = Mo("lanzi", -28, -440, z, (175, 22)); zp = z + 1.0
@@ -282,7 +310,7 @@ def lanzi():
     f3 = [("arco", P + W / 2 + k * (W + P), zp + .01, W, H, None, P) for k in range(3)]; M.muro2(b, a, zp - 1.5, 69.2, PIETRA if False else SERENA if False else CONCI, f3, P); l2 = lung(c, b); M.muro2(c, b, zp - 1.5, 69.2, CONCI, [("arco", l2 / 2 - .6, zp + .01, min(W, l2 - 3.2), H, None, P)], P)
     M.muro(a, d, z - 1, 69.2, CONCI); M.w = 14; M.muro(d, c, z - 1, 69.2, INTON); t = (b - a) / L; nr = np.array([-t[1], t[0]]); nr = nr if nr[1] > 0 else -nr
     M.muro(lungo(c, d, 1) + nr * 1.0, lungo(c, d, lung(c, d) - .5) + nr * 1.0, zp, 68, INTON); M.muro(d + t * 1.0, a + t * 1.0, zp, 68, INTON); M.w = 0
-    M.piano([d, c, b, a], zp, LASTRE); M.piano([d, c, b, a], 67.6, T5.VOLTA, True)
+    M.piano([d, c, b, a], zp, LASTRE); dq = (d - a) / lung(a, d); [crociera(M, (b + (a - b) * (P / 2 + k * (W + P)) / L, b + (a - b) * (P / 2 + (k + 1) * (W + P)) / L, b + (a - b) * (P / 2 + (k + 1) * (W + P)) / L + dq * (lung(a, d) - .9), b + (a - b) * (P / 2 + k * (W + P)) / L + dq * (lung(a, d) - .9)), zp + H - W / 2 - .2, zp + H + .9, INTON, SERENA) for k in range(3)]; M.piano([d, c, b, a], 67.6, INTON, True)
     for k in range(4):                                # pilastri a fascio
         p = b + (a - b) * ((P / 2 + k * (W + P)) / L) - nr * P / 2; M.tornio(*p, [(1.42, zp), (1.42, zp + .5), (1.12, zp + .8), (1.05, zp + H - W / 2 - 1.2), (1.45, zp + H - W / 2 - .1), (1.45, zp + H - W / 2 + .3)], 8, CONCI, 22.5, False); BLOCCO.append(poligono(*p, 1.2, 8, 22.5))
     Q = [c, b, a, d]; M.mensole([c, b, a], 68.6, .9, .9, 1.0, SERENA, False); M.fascia([c, b, a], 69.4, .7, 1.0, SERENA, False); M.w = 12
@@ -292,15 +320,16 @@ def lanzi():
     for k in range(6): r = np.array([m - t * 5 + nr * (2.2 - k * .36), m + t * 5 + nr * (2.2 - k * .36), m + t * 5 - nr * .2, m - t * 5 - nr * .2]); M.prisma(r, z - .4, z + .17 * (k + 1), LASTRE, LASTRE)
     IMPALCATI.append((np.array([d, c, b, a]), zp)); IMPALCATI.append((np.array([m - t * 5 - nr * .2, m + t * 5 - nr * .2, m + t * 5 + nr * 1.1, m - t * 5 + nr * 1.1]), z + .6))
     LIBERO.append([d + nr * 1.8 + t, c + nr * 1.8 - t * .4, b, a + t]); LIBERO.append([m - t * 5 - nr * 2, m + t * 5 - nr * 2, m + t * 5 + nr * 3, m - t * 5 + nr * 3])
-    for s in (-1, 1): p = m + t * 6.1 * s + nr * .6; M.scatola(p, math.degrees(math.atan2(nr[1], nr[0])), 2.2, 1.1, z, z + 1.5, MARMO); an = math.degrees(math.atan2(nr[1], nr[0])); M.scatola(p, an, 1.7, .6, z + 1.95, z + 2.6, STATUA); M.sfera(*(p + nr * .95), z + 2.7, .42, STATUA); BLOCCO.append(rettangolo(p, an, 2.2, 1.1)); [M.scatola(p + nr * q + t * e, an, .22, .2, z + 1.5, z + 2.1, STATUA) for q in (-.65, .65) for e in (-.2, .2)]
-    for x, n, h, zb, br in ((-15, -441.6, 3.2, 2.4, 1), (-38, -432.5, 4.1, 1.6, 0), (-42, -435.5, 2.9, 1.5, 0), (-30, -441, 2.6, 1.4, 0), (-15, -447, 2.9, 1.6, 0), (-20, -447.5, 2.2, 1.1, 0), (-34, -443, 2.2, 1.1, 0), (-39, -441, 2.2, 1.1, 0), (-26, -434.5, 2.8, 1.5, 0)):
-        M.scatola((x, n), -21, 1.2, 1.2, zp, zp + zb, MARMO); BLOCCO.append(rettangolo((x, n), -21, 1.3, 1.3)); david(M, (x, n), zp + zb, h, 70, w=br)
-        if x == -38: M.statua(x + .3, n, zp + zb + h * .4, h * .55); M.statua(x - .3, n - .3, zp + zb, h * .45)
-        if br: M.sfera(x + .7, n + .6, zp + zb + h * .92, .2, STATUA, w=1)
+    an = math.degrees(math.atan2(nr[1], nr[0]))
+    for s in (-1, 1): p = m + t * 6.1 * s + nr * .6; M.scatola(p, an, 2.5, 1.2, z, z + 1.5, MARMO); M.scatola(p, an, 2.7, 1.4, z + 1.35, z + 1.5, MARMO); M.scan("leone", *p, z + 1.5, 1.3, an, 0, sx=s); BLOCCO.append(rettangolo(p, an, 2.5, 1.2))
+    for nome, x, n, h, zb, w, l, a_ in (("perseo", -14.6, -439.0, 3.4, 2.9, 1, 1.35, an), ("sabine", -37.7, -431.2, 4.1, 1.7, 0, 1.6, an), ("nesso", -41.6, -435.3, 2.75, 1.5, 0, 2.2, an - 20), ("polissena", -14.3, -445.0, 3.2, 1.7, 0, 1.7, an + 30), ("menelao", -30.3, -440.6, 2.55, 1.5, 0, 1.9, an)):
+        M.scatola((x, n), an, l, l, zp, zp + zb, MARMO); M.scatola((x, n), an, l + .3, l + .3, zp, zp + .3, MARMO); M.scatola((x, n), an, l + .2, l + .2, zp + zb - .18, zp + zb, MARMO); BLOCCO.append(rettangolo((x, n), an, l + .2, l + .2)); M.scan(nome, x, n, zp + zb, h, a_, w)
+        if nome == "perseo": [M.scatola(np.array([x, n]) + (l / 2 - .02) * np.array([math.cos(R_(an + 90 * k)), math.sin(R_(an + 90 * k))]), an + 90 * k, .1, .62, zp + .7, zp + 2.3, INTON, w=SIENA) for k in range(4)]; [M.scan("fanciullo", *(np.array([x, n]) + (l / 2 + .02) * np.array([math.cos(R_(an + 90 * k)), math.sin(R_(an + 90 * k))])), zp + .85, .95, an + 90 * k, 1, ripiego="satiro") for k in range(4)]
+    for k, (x, n) in enumerate(((-15.4, -449.3), (-20.3, -447.6), (-29.4, -444.4), (-33.8, -442.8), (-39.4, -440.7), (-43.4, -439.2))): M.scatola((x, n), an, 1.0, 1.0, zp, zp + 1.1, MARMO); BLOCCO.append(rettangolo((x, n), an, 1.1, 1.1)); M.scan("matrona_b", x, n, zp + 1.1, 2.3, an, 0, sx=-1 if k % 2 else 1)
     return M
 @monumento
 def uffizi():
-    U = np.array(IMP["Uffizi"][0]); z = 49.4; M = Mo("uffizi", -25, -525, z, (150, 26)); INTC = 14
+    U = np.array(IMP["Uffizi"][0]); z = 49.4; M = Mo("uffizi", -25, -525, z, (150, 26)); INTC = 14; NU = [0]
     lati = [(U[22], U[24], 0), (U[19] + (U[18] - U[19]) * 0, U[20], 1), (U[20], U[22], 2)]
     def lato(a, b, testa=False):
         a, b = np.asarray(a, float), np.asarray(b, float); L = lung(a, b); t = (b - a) / L; nr = np.array([t[1], -t[0]]); k = max(1, int(round(L / 10.6))); q = L / k; D = 5.4; W = lambda s, d=0: a + t * s - nr * d
@@ -310,7 +339,7 @@ def uffizi():
         M.muro(W(0, D), W(L, D), ga, zc + .1, INTON, [("arco", q * (j + .5) + e * q / 3, ga, 1.9, 4.2, LEGNO if (j + e) % 2 else VETRATA, .5, SERENA) for j in range(k) for e in (-1, 0, 1)]); M.w = 0
         IMPALCATI.append((np.array([W(0, D), W(0), W(L), W(L, D)]), ga)); LIBERO.append([W(0, D - .4), W(0, -1), W(L, -1), W(L, D - .4)])
         for j in range(k + 1):
-            c = W(min(max(j * q, .8), L - .8), .8); an = math.degrees(math.atan2(t[1], t[0])); M.scatola(c, an, 1.6, 1.6, z - .5, zc, SERENA); BLOCCO.append(rettangolo(c, an, 1.6, 1.6)); p = c + nr * .82; M.muro(p - t * .62, p + t * .62, ga + .4, ga + 4.6, SERENA, [("arco", .62, ga + 1.3, .95, 3.0, INTON, .1)], det=True); M.scatola(p - nr * .1, an, .8, .5, ga, ga + 1.25, MARMO, det=True); M.statua(*(p + nr * .02), ga + 1.25, 2.3, ang=an)
+            c = W(min(max(j * q, .8), L - .8), .8); an = math.degrees(math.atan2(t[1], t[0])); M.scatola(c, an, 1.6, 1.6, z - .5, zc, SERENA); BLOCCO.append(rettangolo(c, an, 1.6, 1.6)); p = c + nr * .82; M.muro(p - t * .62, p + t * .62, ga + .4, ga + 4.6, SERENA, [("arco", .62, ga + 1.3, .95, 3.0, INTON, .45)], det=True); M.scatola(p + nr * .05, an, .85, .7, ga, ga + 1.25, MARMO, det=True); NU[0] += 1; M.scan(("profeta", "togato", "dante_l", "profeta", "dante_l", "togato")[NU[0] % 6], *(p + nr * .05), ga + 1.25, 2.25, math.degrees(math.atan2(nr[1], nr[0])), 0, True, sx=-1 if NU[0] % 4 > 1 else 1)
             if j < k:
                 for e in (1, 2): c = W(j * q + q * e / 3, .75); M.colonna(*c, ga, zc, .42, SERENA, 12); BLOCCO.append(poligono(*c, .45, 8))
         M.fascia([a, b], zc, .95, .12, SERENA, False); M.cornice([a, b], zc + .9, .45, .55, SERENA, False)
@@ -328,13 +357,27 @@ def uffizi():
         M.muro(a, b, zc + 1.3, 75.6, INTON, F); M.w = 0
         for zz, h, sp in ((zc + 4.7, .45, .45), (zc + 12.6, .7, .6), (zc + 17.9, .5, .4)): M.cornice([a, b], zz, h, sp, SERENA, False)
     lato(U[22], U[24]); lato(U[17], U[20])
-    # testata verso l'Arno: serliana aperta
-    a, b = U[20], U[22]; L = lung(a, b); t = (b - a) / L; nr = np.array([t[1], -t[0]]); D = 15.2; f = [("arco", L / 2, z + .1, 5.4, 12.0, None, 1.0), ("rett", L * .15, z + .1, 2.2, 6.0, None, 1.0), ("rett", L * .85, z + .1, 2.2, 6.0, None, 1.0)]
-    f2 = [("rett", L * (j + .5) / 5, z + 19.8, 2.0, 3.6, VETRATA, .5) for j in range(5)]; M.muro(a, b, z - 1, 75.6, SERENA, [(*q[:6], 1.0) for q in f] + f2)
-    a2, b2 = b - nr * D, a - nr * D; M.muro(a2, b2, z - 6, 75.6, SERENA, [("arco", L / 2, z + .1, 5.4, 12.0, None, 1.0)] + [("rett", L * j, z + .1, 2.2, 6.0, None, 1.0) for j in (.15, .85)] + [("rett", L * (j + .5) / 5, z + 19.8, 2.0, 3.6, VETRATA, .5) for j in range(5)])
-    LIBERO.append([a + nr * 1 + t * 1.0, b + nr * 1 - t * 1.0, b - nr * (D + 3) - t * 1.0, a - nr * (D + 3) + t * 1.0]); M.w = INTC
-    for q, s in ((a, 1), (b, -1)): M.muro(*((q, q - nr * D) if s < 0 else (q - nr * D, q)), z - 1, z + 12.1, INTON)
-    M.w = 0; M.piano([a, b, b - nr * D, a - nr * D], z + 12.1, T5.VOLTA, True); [M.cornice([p, q], zz, .5, .45, SERENA, False) for p, q in ((a, b), (a2, b2)) for zz in (z + 18.7, z + 24)]; return M
+    # testata verso l'Arno: serliana aperta, e tutto il fronte sul lungarno sul filo vero del rilievo
+    a, b = U[20], U[22]; L = lung(a, b); t = (b - a) / L; nr = np.array([t[1], -t[0]]); zc = z + 6.1; T5_ = 75.6
+    F1, F4 = U[1], U[4]; Lf = lung(F1, F4); tf = (F4 - F1) / Lf; nf = np.array([tf[1], -tf[0]]); sul = lambda p: F1 + tf * ((p - F1) @ tf); a2, b2 = sul(a), sul(b); sb, sa = (b2 - F1) @ tf, (a2 - F1) @ tf; cm = (sa + sb) / 2
+    ape = lambda c: [("arco", c, z + .1, 5.4, 12.0, None, 1.0)] + [("rett", c + e * 4.75, z + .1, 2.2, 6.0, None, 1.0) for e in (-1, 1)]; alte = lambda c, n_, l_: [("rett", c + l_ * ((j + .5) / n_ - .5), z + 19.8, 2.0, 3.6, VETRATA, .5, SERENA) for j in range(n_)]
+    M.muro(a, b, z - 1, T5_, SERENA, ape(L / 2) + alte(L / 2, 5, L)); c1, c2 = F1 + tf * (sb + .0), F1 + tf * sa
+    M.muro(c1, c2, z - 6, T5_, SERENA, ape((sa - sb) / 2) + alte((sa - sb) / 2, 5, sa - sb))
+    for e in (-1, 1):          # colonne doriche ai lati dell'arco e busto di Cosimo sopra la serliana
+        for lato_ in (-1, 1): q_ = c1 + tf * ((sa - sb) / 2 + e * 3.15) + nf * .1; M.scatola(q_, math.degrees(math.atan2(tf[1], tf[0])), .75, .5, z + .1, z + 6.1, SERENA); break
+    def fianco(a, b, passo=4.4, porte=()):          # muri esterni: stessi piani e stesse cornici del cortile, senza portico
+        a, b = np.asarray(a, float), np.asarray(b, float); l = lung(a, b); k = max(1, int(round(l / passo))); F = []; t = (b - a) / l; nr = np.array([t[1], -t[0]]); W = lambda s, d=0: a + t * s - nr * d; M.w = INTC
+        for j in range(k):
+            s = l * (j + .5) / k; F += [("arco", s, z + .1, 2.3, 4.3, LEGNO, .45, SERENA) if j in porte else ("rett", s, z + 1.7, 1.35, 2.3, VETRATA, .4, SERENA), ("rett", s, zc + 2.0, 1.45, 1.35, VETRATA, .4, SERENA), ("rett", s, zc + 6.4, 1.75, 3.7, VETRATA, .4, SERENA), ("rett", s, zc + 13.9, 2.15, 3.6, VETRATA, .5, SERENA)]
+            c = W(s); M.fascia([c - t * 1.25, c + t * 1.25], zc + 10.4, .35, .35, SERENA, False); M.fascia([c - t * 1.1, c + t * 1.1], zc + 5.9, .3, .3, SERENA, False)
+            if j not in porte: M.fascia([c - t * .95, c + t * .95], z + 1.4, .3, .28, SERENA, False)
+            q3 = [(2.7, zc + 10.75), (1.35, zc + 11.7), (0, zc + 10.75)] if j % 2 else [(2.7, zc + 10.75), (2.2, zc + 11.3), (1.35, zc + 11.6), (.5, zc + 11.3), (0, zc + 10.75)]; M.muro(c - t * 1.35 + nr * .3, c + t * 1.35 + nr * .3, zc + 10.75, zc + 10.8, SERENA, top=q3, det=True)
+        M.muro(a, b, z - 3, T5_, INTON, F); M.w = 0; M.muro(a + nr * .09, b + nr * .09, z - 3, z + .9, SERENA); M.fascia([a, b], z + .9, .12, .09, SERENA, False)
+        for zz, h, sp in ((zc, .95, .12), (zc + .9, .45, .55), (zc + 4.7, .45, .45), (zc + 12.6, .7, .6), (zc + 17.9, .5, .4)): M.cornice([a, b], zz, h, sp, SERENA, False)
+    fianco(F1, c1, porte=(1,)); fianco(c2, F4, porte=(2,)); fianco(U[0], U[1]); BLOCCO.append([U[0], U[1], c1, b])
+    LIBERO.append([a + nr * 1 + t * 1.0, b + nr * 1 - t * 1.0, c1 + nf * 3 + tf * 1.0, c2 + nf * 3 - tf * 1.0]); M.w = INTC
+    M.muro(c2, a, z - 1, z + 12.1, INTON, [("arco", lung(c2, a) / 2, z + .1, 2.4, 4.6, LEGNO, .5, SERENA)]); M.muro(b, c1, z - 1, z + 12.1, INTON, [("arco", lung(b, c1) / 2, z + .1, 2.4, 4.6, LEGNO, .5, SERENA)])
+    M.w = 0; crociera(M, [a, b, c1, c2], z + 7.6, z + 12.3, INTON, SERENA); M.cornice([a, b], z + 18.7, .5, .45, SERENA, False); M.cornice([a, b], z + 24, .5, .45, SERENA, False); [M.cornice([c1, c2], zz, .5, .45, SERENA, False) for zz in (z + 12.9, z + 18.7, z + 24)]; M.scan("togato", *(b + nr * .55 - t * 0 + t * -L / 2), z + 13.6, 2.6, math.degrees(math.atan2(nr[1], nr[0])), 0); M.scatola(b + nr * .5 - t * L / 2, math.degrees(math.atan2(t[1], t[0])), 1.7, 1.2, z + 12.9, z + 13.6, SERENA); return M
 
 # =============================================================================================== PONTI
 def quota_ponte(a, b, w, k=60):
@@ -380,7 +423,7 @@ def ponte(nome, a, b, w, archi, pila, m, spess=1.4, luce=(140, 14), parap=PIETRA
 def trinita():
     M, S, Z, t, nr = ponte("trinita", (-428.3, -424.9), (-470.0, -516.4), 11.0, 3, 7.4, CONCI, 1.0, (170, 16), forma="ellisse", pile_larghe=1.0); a, L = np.array([-428.3, -424.9]), S[-1]
     for s, k in ((3.5, 0), (L - 3.5, 1)):
-        for sg in (-1, 1): p = a + t * s + nr * sg * 5.9; z = np.interp(s, S, Z); M.scatola(p, math.degrees(math.atan2(t[1], t[0])), 1.6, 1.6, z - 3, z + 2.1, MARMO); M.statua(*p, z + 2.1, 2.9, MARMO, det=False)
+        for sg in (-1, 1): p = a + t * s + nr * sg * 5.9; z = np.interp(s, S, Z); M.scatola(p, math.degrees(math.atan2(t[1], t[0])), 1.6, 1.6, z - 3, z + 2.1, MARMO); g_s = {(-422.8, -426.5): "matrona_a", (-432.5, -421.8): "apollo", (-474.9, -512.1): "matrona_b", (-464.3, -517.0): "togato"}; q_ = min(g_s, key=lambda k_: math.hypot(k_[0] - p[0], k_[1] - p[1])); M.scan(g_s[q_], *p, z + 2.1, 2.9, math.degrees(math.atan2(*(t * (1 if s < L / 2 else -1))[::-1])) + 180, 0)
     return M
 @monumento
 def carraia(): return ponte("carraia", (-660.6, -280.9), (-725.5, -402.6), 17.0, 5, 4.4, CONCI, 1.0, (140, 14), piano=50)[0]
@@ -542,7 +585,11 @@ def santacroce():
     for zz in (72, 86, 103.4): M.cornice(S, zz, .8, .5, SERENA)
     for i in range(4): p, q = S[i], S[(i + 1) % 4]; M.muro(p, q, 104, 104.05, CONCI, top=[(7, 104), (3.5, 110), (0, 104)]); M.pinnacolo(*p, 104, 5, .55, SERENA, det=False)
     M.tornio(x, n, [(3.6, 104.0), (.12, 124.2)], 8, CONCI, 22.5 + an2, False); M.sfera(x, n, 124.4, .4, ORO); M.croce(x, n, 124.6, 1.7)
-    d = np.array([522.5, -455.0]); M.scatola((521.5, -459.8), -28, 3.0, 3.0, z, z + 3.4, MARMO); M.scatola((521.5, -459.8), -28, 2.2, 2.2, z + 3.4, z + 4.6, MARMO); M.statua(521.5, -459.8, z + 4.6, 5.6, MARMO, det=False); BLOCCO.append(rettangolo((521.5, -459.8), -28, 3.2, 3.2)); return M
+    D_ = np.array([519.6, -457.6]); zd = g_(*D_); an = 152; f_ = np.array([math.cos(R_(an)), math.sin(R_(an))]); e_ = np.array([-f_[1], f_[0]])            # Dante, coi quattro leoni sul basamento
+    M.scatola(D_, an, 4.4, 4.4, zd - .5, zd + .28, SERENA); M.scatola(D_, an, 3.7, 3.7, zd + .28, zd + .62, MARMO); M.scatola(D_, an, 2.0, 2.0, zd + .62, zd + 3.5, MARMO); M.scatola(D_, an, 2.35, 2.35, zd + 3.2, zd + 3.5, MARMO); M.scatola(D_, an, 1.75, 1.75, zd + 3.5, zd + 4.1, MARMO); M.scan("dante", *D_, zd + 4.1, 5.5, an, 0); BLOCCO.append(rettangolo(D_, an, 4.2, 4.2))
+    for q in (-1, 1):
+        for r_ in (-1, 1): c = D_ + f_ * 1.38 * q + e_ * 1.38 * r_; M.scatola(c, an, .8, .8, zd + .62, zd + 1.0, MARMO); M.scan("marzocco", *c, zd + 1.0, 1.35, an + (0 if q > 0 else 180), 0, sx=r_)
+    return M
 @monumento
 def santamarianovella():
     a, b = np.array([-526.0, 103.5]), np.array([-560.0, 104.4]); a, b = b, a; z = 45.95; L = lung(a, b); M = Mo("santamarianovella", -545, 150, z, (180, 24)); t = (b - a) / L; nr = np.array([t[1], -t[0]]); W = lambda s, d=0: a + t * s + nr * d; c = L / 2; o = .6; M.pan = (1.35, 2.7); z1, z2, z3 = z + 13.2, z + 17.0, z + 28.6
@@ -565,8 +612,82 @@ def santamarianovella():
         M.muro(p, q_, 97.6, 97.65, CONCI, top=[(6.6, 97.6), (3.3, 101), (0, 97.6)])
     for zz in (70, 77.6, 85.2, 93.5): M.cornice(S, zz, .5, .3, SERENA)
     M.tornio(x, n, [(4.6, 97.6), (.1, 109.6)], 4, MATTONE, 44, False); M.croce(x, n, 109.4, 1.8)
-    for x_, n_ in ((-500, 26), (-556, 13)): g = g_(x_, n_); M.scatola((x_, n_), 45, 1.8, 1.8, g, g + .5, MARMO); [M.sfera(x_ + i, n_ + j, g + .68, .2, STATUA, 6, w=1) for i in (-.5, .5) for j in (-.5, .5)]; M.tornio(x_, n_, [(.72, g + .85), (.5, g + 5.6), (.05, g + 6.4)], 4, MARMO, 0, False); BLOCCO.append(rettangolo((x_, n_), 45, 1.9, 1.9))
+    M.luce = (150, 60); piazza_smn(M)
     return M
+@monumento
+def sanmarco():
+    M = Mo("sanmarco", 210, 575, 50.5, (150, 60)); M.w = SIENA; S = [(0, 0), (0, 22.6), (.15, 23.9), (1.3, 23.95), (2.5, 24.5), (3.3, 25.5), (3.75, 26.8), (3.85, 28.2), (3.1, 28.8), (6.6, 30.35), (10.25, 31.55), (13.9, 30.35), (17.5, 28.8), (16.75, 28.2), (16.85, 26.8), (17.3, 25.5), (18.2, 24.5), (19.4, 23.95), (20.75, 23.9), (20.9, 22.6), (20.9, 0)]
+    W = fronte(M, [("smarco", -1.1, -1.2, 22.1)], (200.8, 572.9), (219.3, 563.1), 50.5, S, o=.55, dietro=.6, mf=INTON, w=SIENA, cornici=[(-1.05, 21.95, 22.35, 23.25, .55), (-1.05, 21.95, 12.95, 13.65, .45), (3.05, 17.6, 28.0, 28.8, .5), (8.6, 12.0, 6.75, 7.3, .35)])
+    M.w = 0
+    for s in (.5, 20.3): p = W(s, 0); M.tornio(p[0], p[1], [(.62, 73.9), (.62, 74.8), (.3, 75.0), (.2, 75.5), (.62, 76.0), (.66, 76.4), (.3, 76.7), (.25, 77.1), (.05, 78.2)], 10, STATUA)
+    p = W(10.25, 0); M.tornio(p[0], p[1], [(1.0, 81.6), (.8, 82.4), (.95, 82.6), (.35, 83.2), (.3, 83.7), (.08, 84.0)], 8, STATUA); M.croce(p[0], p[1], 83.9, 2.4); return M
+@monumento
+def ognissanti():
+    M = Mo("ognissanti", -822, -104, 43.72, (150, 60)); S = [(0, 0), (0, 16.75), (5.0, 19.15), (5.0, 20.3), (4.4, 21.1), (5.2, 21.5), (6.6, 22.45), (8.2, 22.85), (9.9, 22.45), (11.3, 21.6), (12.0, 21.1), (11.5, 20.3), (11.5, 19.15), (16.4, 16.75), (16.4, 0)]
+    fronte(M, [("ognissanti", -.6, -.6, 17.)], (-829.1, -98.3), (-816.8, -109.2), 43.72, S, o=.45, dietro=.6, mf=PIETRA, mt=SERENA, cornici=[(-.5, 16.9, 7.65, 8.15, .5), (-.5, 16.9, 16.45, 17.0, .5), (4.9, 11.6, 8.15, 8.3, .4), (6.3, 10.1, 3.75, 3.95, .2)])
+    # campanile
+    x, n = -778.5, -88.5; return M
+@monumento
+def carmine():
+    M = Mo("carmine", -956, -580, 46.0, (150, 50)); fronte(M, [("carmine", 0., 0., 21.9)], (-945.2, -573.5), (-966.7, -569.2), 46.0, [(0, 0), (.15, 27.0), (10.95, 30.05), (21.35, 27.05), (21.35, 24.4), (21.88, 24.4), (21.88, 0)], o=.4, dietro=.8, gronda=.3, cornici=[(6.75, 16.05, 0, 9.3, .35, INTON, CREMA)]); return M
+@monumento
+def sanfrediano():
+    M = Mo("sanfrediano", -952, -360, 45.65, (150, 50)); fronte(M, [("sfrediano", 0., 0., 25.4)], (-939.8, -357.8), (-964.1, -350.2), 45.65, [(0, 0), (0, 15.8), (5.35, 15.8), (5.35, 25.1), (12.7, 27.6), (20.0, 25.1), (20.0, 15.8), (25.38, 15.8), (25.38, 0)], o=.4, dietro=.8, gronda=.3)
+    x, n = -957.0, -391.0; return M
+@monumento
+def santatrinita():
+    """facciata di Bernardo Buontalenti (1593): pietra forte, quattro paraste giganti, timpano, rilievo della Trinita' sul portale"""
+    a, b, z = (-403.06, -368.15), (-391.15, -345.4), 46.75; M = Mo("santatrinita", -397, -357, z, (150, 50)); M.w = 104; L, t, nr, AN, W = telaio(a, b); c = 11.8; o = .45; n0, n1 = 6.0, 17.6; sx, dx = 3.0, 21.65; h1 = 13.4
+    S = [(0, -.8), (0, 11.0), (n0, 12.9), (n0, 21.7), (c, 24.2), (n1, 21.7), (n1, 12.9), (L, 11.0), (L, -.8)]
+    fo = [("rett", c, .5, 2.7, 5.2, LEGNO, .36, SERENA), ("rett", sx, .5, 1.7, 3.7, LEGNO, .4, SERENA), ("rett", dx, .5, 1.7, 3.7, LEGNO, .4, SERENA), ("tondo", c, 15.4, 2.9, 0, VETRATA, .36, SERENA), ("rett", sx, 7.0, 1.3, 2.3, VETRATA, .4, SERENA), ("rett", dx, 7.0, 1.3, 2.3, VETRATA, .4, SERENA)]
+    M.muro(W(0, o), W(L, o), z - .8, z + 5, INTON, [(f[0], f[1], z + f[2]) + f[3:] for f in fo], top=[(s, z + v) for s, v in S[1:-1]][::-1]); poli(M, W, nr, Polygon(S), -.8, z, INTON, verso=-1)
+    for (s0, v0), (s1, v1) in zip(S[:-1], S[1:]): su = abs(s1 - s0) > .3; e = .5 if su else 0; M.quad([*W(s0, o + e), z + v0], [*W(s1, o + e), z + v1], [*W(s1, -.8), z + v1], [*W(s0, -.8), z + v0], COPPI if su else INTON); su and M.quad([*W(s0, o + e), z + v0 - .45], [*W(s1, o + e), z + v1 - .45], [*W(s1, o + e), z + v1], [*W(s0, o + e), z + v0], SERENA); su and M.quad([*W(s0, o), z + v0 - .45], [*W(s1, o), z + v1 - .45], [*W(s1, o + e), z + v1 - .45], [*W(s0, o + e), z + v0 - .45], SERENA)
+    for s in (.7, n0 + .75, n1 - .75, L - .7):          # paraste giganti con festoni sotto i capitelli
+        h = 9.9 if s in (.7, L - .7) else 11.4
+        M.scatola(W(s, o + .15), AN, 1.3, .34, z - .3, z + h, INTON); M.scatola(W(s, o + .2), AN, 1.55, .5, z - .3, z + 1.1, INTON); M.scatola(W(s, o + .2), AN, 1.6, .5, z + h - .85, z + h, SERENA); p = W(s, o + .36); M.tornio(p[0], p[1], [(.02, z + h - 2.1), (.2, z + h - 1.7), (.28, z + h - 1.1), (.2, z + h - .85)], 8, SERENA)
+    M.fascia([W(n0, o), W(n1, o)], z + 11.4, .95, .28, INTON, False); M.cornice([W(n0 - .3, o), W(n1 + .3, o)], z + 12.3, .8, .8, SERENA, False); [M.cornice([W(s0, o), W(s1, o)], z + 9.9, .55, .5, SERENA, False) for s0, s1 in ((0, n0), (n1, L))]
+    for s in (n0 + .75, n1 - .75): M.scatola(W(s, o + .12), AN, 1.15, .28, z + 13.1, z + 20.4, INTON); M.scatola(W(s, o + .18), AN, 1.4, .42, z + 19.7, z + 20.4, SERENA)
+    M.cornice([W(n0, o), W(n1, o)], z + 20.6, .75, .6, SERENA, False)
+    finestra(M, W, AN, c, z + .5, 2.7, 5.2, SERENA, True, o); [finestra(M, W, AN, s, z + v, w, h, SERENA, tp, o) for s, v, w, h, tp in ((sx, .5, 1.7, 3.7, True), (dx, .5, 1.7, 3.7, True), (sx, 7.0, 1.3, 2.0, False), (dx, 7.0, 1.3, 2.0, False))]
+    M.scatola(W(c, o + .1), AN, 3.0, .24, z + 7.9, z + 10.5, SERENA); p = W(c, o + .34); M.scan("profeta", p[0], p[1], z + 8.0, 2.1, AN - 90, 2); [M.sfera(*W(c + e * .85, o + .3), z + 9.0, .32, SERENA, 8) for e in (-1, 1)]; anello(M, W, c, z + 15.4 + 1.45, 1.46, 1.9, o + .06, SERENA, 24, a1=2 * math.pi)
+    for i in range(3): r = [W(.6, o + 1.5 - i * .4), W(L - .6, o + 1.5 - i * .4), W(L - .6, 0), W(.6, 0)]; M.prisma(r if Polygon(r).exterior.is_ccw else r[::-1], z - .7, z - .02 + .16 * (i + 1), LASTRE, LASTRE)
+    M.w = 0
+    # Colonna della Giustizia: granito delle Terme di Caracalla, statua di porfido
+    x, n = -376.2, -346.8; g = g_(x, n); [M.scatola((x, n), 8, 2 * r, 2 * r, g + h0, g + h1, PIETRA) for r, h0, h1 in ((2.1, -.4, .3), (1.75, .3, .6), (1.2, .6, 2.6), (1.4, 2.6, 2.9))]; M.tornio(x, n, [(.95, g + 2.9), (.98, g + 3.2), (.80, g + 3.45), (.78, g + 8), (.68, g + 13.6), (.74, g + 13.75), (.72, g + 13.9), (.98, g + 14.7)], 22, SERENA); M.scatola((x, n), 8, 2.0, 2.0, g + 14.7, g + 14.95, SERENA); M.scatola((x, n), 8, 1.0, 1.0, g + 14.95, g + 15.4, SERENA); M.scan("matrona_a", x, n, g + 15.4, 3.6, 10, 1); BLOCCO.append(rettangolo((x, n), 8, 3.6, 3.6)); return M
+@monumento
+def annunziata():
+    """Piazza della Santissima Annunziata: portico della basilica, Spedale degli Innocenti (Brunelleschi) e Loggia dei Servi, tutti percorribili"""
+    M = Mo("annunziata", 360, 380, 49.3, (140, 50)); K = (LIBERO, IMPALCATI, BLOCCO, LUMI)
+    loggiato(M, (400.9, 385.6), (370.4, 345.2), 9, 50.95, 49.32, 66.1, *K, porte=(4, 7)); loggiato(M, (318.7, 381.8), (355., 422.4), 9, 51.06, 49.35, 66.6, *K, porte=(2, 6), terra=LEGNOS, persiane=True); loggiato(M, (368.22, 421.93), (397.31, 396.97), 7, 49.45, 49.1, 63.9, *K, hs=6.55, DP=6.4, porte=(0, 3, 6), piano2=False, tondi=False, marg=1.95, fregio=True)
+    palazzo(M, (319.6, 338.4), (331.0, 351.7), 49.2, 70.2, 4, [(1.6, 1.25, 2.4, False, 6.4), (7.6, 1.35, 2.9, True, 0), (11.9, 1.1, 1.0, False, 13.4), (14.6, 1.35, 2.7, True, 0)], MATTONE, 0, porta=2); palazzo(M, (331.0, 351.7), (310.9, 368.2), 49.2, 70.2, 7, [(1.6, 1.25, 2.4, False, 6.4), (7.6, 1.35, 2.9, True, 0), (11.9, 1.1, 1.0, False, 13.4), (14.6, 1.35, 2.7, True, 0)], MATTONE, 0, porta=3)
+    cavallo(M, (349.0, 367.6), 49.25, -141, 3.3, 4.1, False)
+    for x, n in ((374.0, 371.8), (347.0, 394.0)): fontana_mostri(M, x, n, 49.25)
+    parete(M, (370.4, 345.2), (356.5, 326.7), 48.8, 66.1, [(4.5, 49.5, 2.2, 4.2, True, LEGNO), (12, 51.5, 1.3, 2.1, False, VETRATA), (18.5, 51.5, 1.3, 2.1, False, VETRATA)] + [(s, 60.9, 1.25, 2.1, True, VETRATA) for s in (4.5, 11.5, 18.5)], lesene=(.6, 22.5), fasce=(59.4,))
+    return M
+def fontana_mostri(M, x, n, g):
+    """le fontane dei mostri marini di Pietro Tacca (1629)"""
+    M.tornio(x, n, [(2.6, g - .2), (2.6, g + .12), (2.2, g + .12), (2.15, g + .5), (2.3, g + .58), (2.1, g + .6), (1.95, g + .25), (.1, g + .25)], 24, SERENA); M.tornio(x, n, [(.1, g + .42), (2.0, g + .42)], 24, STATUA, w=3); M.scatola((x, n), 45, 1.2, 1.2, g + .2, g + .85, MARMO); M.scan("mostri", x, n, g + .85, 2.3, 0, 1); BLOCCO.append(poligono(x, n, 2.5, 8))
+def piazza_smn(M):
+    """Piazza Santa Maria Novella: aiuole dalla mappa, obelischi al posto giusto, avelli, ingresso del museo, Grand Hotel Minerva, portico di San Paolo, panchine"""
+    for r in json.load(open(f"{DATI}/osm/aree_vicine.json"))["elements"]:
+        if r["id"] not in (24932387, 116721866, 116721871, 116721873, 116721874, 116721883, 116721885, 116721888): continue
+        R = np.array([_metri(p["lon"], p["lat"]) for p in r["geometry"]])[:-1]; aiuola(M, R, ter); BLOCCO.append(Polygon(R).buffer(-.35).exterior.coords[:-1])
+    for x, n in ((-526.6, 69.2), (-540.7, -8.5)): obelisco(M, x, n, g_(x, n), BLOCCO)
+    # portale accanto alla facciata e muro degli avelli
+    A, B, C, D = (-525.6, 103.85), (-520.6, 103.85), (-499.2, 103.9), (-506.1, 154.8); z = 46.1; L, t, nr, AN, W = telaio(A, B)
+    M.muro2(W(0, .35), W(L, .35), z - .6, z + 7.2, MARMO, [("ogiva", L / 2, z, 2.7, 5.3, None, 1.0)], 1.0); anello(M, W, L / 2, z + 3.95, 1.36, 1.86, .37, MARMO, 13, alt=(INTON, VERDEC)); M.cornice([W(0, .35), W(L, .35)], z + 6.8, .4, .3, MARMO, False); M.piano([W(0, .45), W(L, .45), W(L, -.65), W(0, -.65)], z + 7.2, SERENA); [poli(M, W, nr, box(0, v, L, v + .14), .37, z, INTON, w=VERDEC) for v in (6.0, 6.5)]
+    M.muro(W(L, -.65), W(L, .35), z, z + 7.2, MARMO); M.muro(W(L / 2 - 1.6, -.6), W(L / 2 + 1.6, -.6), z, z + 5.6, BUIO)
+    avelli(M, B, C, z, BLOCCO); avelli(M, C, D, 45.95, BLOCCO); avelli(M, D, (-508.1, 169.9), 46.0, BLOCCO); M.scatola(C, 0, 1.5, 1.5, 45.6, 51.15, MARMO)
+    # ingresso ai chiostri: corpo basso intonacato con tre archi
+    a, b, c = (-561.4, 76.3), (-558.3, 87.6), (-558.0, 99.5); z = 46.1; M.w = CREMA
+    for p, q, n in ((a, b, 2), (b, c, 3)):
+        L, t, nr, AN, W = telaio(p, q); w = L / n; M.w = CREMA; M.muro(W(0, .15), W(L, .15), z - .6, z + 8.3, INTON, [("arco", w * (k + .5), z + .05, 2.5, 4.3, LEGNO if k == 1 else BUIO, .5, SERENA) for k in range(n)]); M.w = 0; [anello(M, W, w * (k + .5), z + 3.1, 1.24, 1.62, .19, SERENA) for k in range(n)]; M.cornice([W(0, .15), W(L, .15)], z + 5.6, .35, .22, SERENA, False)
+    fronte(M, [("minerva", 0., 0., 33.26)], (-568.0, 43.7), (-561.4, 76.3), 45.75, [(0, 0), (0, 22.7), (33.26, 22.7), (33.26, 0)], o=.1, dietro=.3, cornici=[(0, 33.26, 22.05, 22.7, .35, SERENA, 0)])
+    M.piano([(-566.9, 57.2), (-563.7, 72.6), (-562.0, 72.2), (-565.2, 56.8)], 45.75 + 4.35, PIOMBO)
+    loggiato(M, (-531.7, -52.7), (-579.7, -13.9), 10, 46.05, 45.45, 61.6, LIBERO, IMPALCATI, BLOCCO, LUMI, hs=4.75, DP=5.6, porte=(4,), marg=1.15)
+    # panchine: blocchi lunghi di pietra scura e teche di vetro sopra la vecchia pavimentazione
+    for x, n, l, m in ((-541, 31, 9, 0), (-532, 34.5, 9, 0), (-543, 24.5, 9, 0), (-531, 27, 9, 1), (-537, 20, 9, 0), (-526, 38, 7, 1)):
+        g = g_(x, n); M.scatola((x, n), 4, l, .85, g - .2, g + .46, SERENA if not m else VETRATA); M.scatola((x, n), 4, l + .04, .9, g + .46, g + .5, LEGNO if not m else SERENA); BLOCCO.append(rettangolo((x, n), 4, l, .9))
 @monumento
 def sanlorenzo():
     M = Mo("sanlorenzo", -190, 195, 47.6, (130, 40)); x, n = -221.2, 202.2          # Cappella dei Principi
@@ -577,9 +698,13 @@ def sanlorenzo():
         M.tornio(x, n, [(r, z0 - 6), (r, z0 + 1.6)], 24, INTON, w=6); M.tornio(x, n, [(r + .4, z0 + 1.4), (r + .4, z0 + 2.0), (r * .8, z0 + 2 + (z1 - z0 - 2) * .55), (r * .45, z1 - .5), (1.2, z1)], 24, COPPI); lanterna(M, x, n, z1 - .3, .95, zl - z1 + .8, MARMO)
     S = rettangolo((-196.0, 214.2), 12, 4.6, 4.6); [M.muro(S[i], S[(i + 1) % 4], 55, 93.5, INTON, [("arco", 2.3, 86.5, 1.7, 4.4, BUIO, .4, SERENA)], w=6) for i in range(4)]; M.cornice(S, 84.6, .6, .4, SERENA); M.cornice(S, 93.2, .8, .6, SERENA); M.tornio(-196.0, 214.2, [(3.0, 94), (2.3, 96.5), (1.2, 98.2), (.1, 99.4)], 8, PIOMBO, 22.5, False); M.croce(-196.0, 214.2, 99.2, 1.6)
     a, b = np.array([-126.2, 165.3]), np.array([-119.3, 196.9]); t = (b - a) / lung(a, b); nr = np.array([t[1], -t[0]]); W = lambda s, d=0: a + t * s + nr * d
-    for s, w, h in ((7.5, 2.6, 5.2), (16.2, 3.4, 7.2), (25, 2.6, 5.2)): M.muro(W(s - w / 2 - .5, .25), W(s + w / 2 + .5, .25), 48, 49 + h + 1.0, SERENA, [("arco", w / 2 + .5, 49.2, w, h, LEGNO, .22)])
+    M.w = 0; fronte(M, [("slorenzo_sx", 0., 0., 15.8), ("slorenzo_dx", 15.8, 15.8, 31.6)], (-126.4, 165.7), (-119.5, 196.5), 49.28, [(0, 0), (0, 11.5), (1.95, 11.9), (1.95, 15.75), (8.95, 17.6), (8.95, 23.65), (15.3, 26.2), (21.3, 23.65), (21.3, 17.8), (28.2, 15.85), (28.2, 11.9), (31.56, 10.85), (31.56, 0)], o=.5, dietro=1.0, gronda=.35)
     for k in range(6): r = [W(1, 4.2 - k * .45), W(31, 4.2 - k * .45), W(31, 0), W(1, 0)]; M.prisma(r if Polygon(r).exterior.is_ccw else r[::-1], 47, 48.15 + .17 * (k + 1), LASTRE, LASTRE)
-    IMPALCATI.append((np.array([W(1, 2.4), W(31, 2.4), W(31, 0), W(1, 0)]), 49.15)); return M
+    IMPALCATI.append((np.array([W(1, 2.4), W(31, 2.4), W(31, 0), W(1, 0)]), 49.15))
+    # monumento a Giovanni delle Bande Nere, all'angolo della piazza: figura seduta su un alto basamento
+    p = np.array([-88.8, 203.4]); g = g_(*p); an = 245
+    for k in range(2): M.scatola(p, an, 4.4 - k * .6, 3.8 - k * .6, g - .5, g + .2 * (k + 1), PIETRA)
+    M.scatola(p, an, 2.5, 2.1, g + .4, g + .8, MARMO); M.scatola(p, an, 2.1, 1.7, g + .8, g + 2.9, MARMO); M.scatola(p, an, 2.6, 2.2, g + 2.9, g + 3.2, MARMO); M.scan("lorenzo", *p, g + 3.2, 2.5, an, 0); BLOCCO.append(rettangolo(p, an, 4.4, 3.8)); return M
 @monumento
 def santospirito():
     M = Mo("santospirito", -615, -655, 47.8, (140, 30)); x, n = -599.1, -637.1; M.tornio(x, n, [(9.0, 72), (9.0, 78.4)], 24, INTON, w=5); [M.sfera(x + 9 * math.cos(R_(k * 30)), n + 9 * math.sin(R_(k * 30)), 77, .55, VETRATA, 8) for k in range(12)]
@@ -604,6 +729,42 @@ def sanminiato():
     M.scatola(W(c, 0), 0, .7, .7, z + 20.8, z + 22.0, MARMO); M.sfera(*W(c, 0), z + 22.3, .35, SERENA)
     S = rettangolo((793.6, -1500.0), 39, 8.0, 8.0); M.luce = (170, 45); [M.muro(S[i], S[(i + 1) % 4], z - 1, 167.4, PIETRA, [("arco", s, 156.5, 1.7, 5.5, BUIO, .8, SERENA) for s in (2.5, 5.5)] + [("arco", 4, 146, 1.4, 3, BUIO, .6)]) for i in range(4)]; M.cornice(S, 154, .6, .4, SERENA); M.cornice(S, 166.6, .8, .5, SERENA); M.piano(S, 166.8, LASTRE); BLOCCO.append(S); return M
 @monumento
+def mercatonuovo():
+    """Loggia del Mercato Nuovo (1551), aperta sui quattro lati: piloni d'angolo in pietraforte con le nicchie, colonne composite, volte a crociera; davanti la fontana del Porcellino"""
+    U = np.array([(-149.2, -366.3), (-126.0, -367.2), (-124.6, -335.8), (-147.8, -334.9)]); zg = 48.62; M = Mo("mercatonuovo", -137, -351, zg, (150, 14)); scala_piani(M, offset(U, 1.45), zg, 4, .36); zp = zg + .64; IMPALCATI.append((offset(U, 0.4), zp)); LIBERO.append(offset(U, 1.6)); M.piano(U, zp + .01, LASTRE)
+    zi, zt = zp + 6.5, 63.2; q = 2.9; G = lambda u, v: U[0] + (U[1] - U[0]) * u + (U[3] - U[0]) * v; V = CREMA; mi = 1.05
+    for i in range(4):
+        a, b = U[i], U[(i + 1) % 4]; L, t, nr, AN, W = telaio(a, b); k = 3 if i % 2 == 0 else 4; pas = (L - 2 * q + .9) / k; R = pas / 2 - (.62 if k == 3 else .40); cs = [q - .45 + pas * (j + .5) for j in range(k)]; M.w = 104 if k == 3 else V
+        f = [("arco", s, zi, 2 * R, R, None, .9) for s in cs]; M.muro2(W(.2), W(L - .2), zi, zt, INTON, f, .9); M.w = 0
+        for s in cs:
+            anello(M, W, s, zi, R - .02, R + .46, .10, SERENA, 18); anello(M, W, s, zi, R + .34, R + .48, .17, SERENA, 18); anello(M, lambda x, d: W(L - x, -.9 - d), L - s, zi, R - .02, R + .40, .05, SERENA, 18); M.scatola(W(s, .14), AN, .42, .36, zi + R - .05, zi + R + .85, SERENA); M.scatola(W(s, -.45), AN, 2 * R, .035, zi + .35, zi + .385, PIOMBO)
+        for j in range(1, k):
+            s = q - .45 + pas * j; c = W(s, -.45); M.scatola(W(s, .12), AN, .36, .3, zi + 3.3, zt - .85, SERENA)
+            if k == 3: M.w = 104; M.scatola(c, AN, 1.24, .95, zp, zi, INTON); M.w = 0; M.scatola(c, AN, 1.55, 1.25, zp, zp + .55, SERENA); M.scatola(c, AN, 1.4, 1.12, zp + .55, zp + .75, SERENA); M.scatola(c, AN, 1.5, 1.2, zi - .45, zi - .1, SERENA); M.scatola(c, AN, 1.6, 1.3, zi - .1, zi + .02, SERENA); BLOCCO.append(rettangolo(c, AN, 1.5, 1.2))
+            else: colonna_c(M, c, AN, zp, zi)
+        M.fascia([W(0), W(L)], zt - .95, .28, .22, SERENA, False); M.cornice([W(0), W(L)], zt - .5, .5, .5, SERENA, False)
+    for i in range(4):          # piloni d'angolo con le edicole
+        a, b, d = U[i], U[(i + 1) % 4], U[i - 1]; e1 = (b - a) / lung(a, b); e2 = (d - a) / lung(a, d); c = a + (e1 + e2) * (q / 2 - .12); an = math.degrees(math.atan2(e1[1], e1[0])); M.w = 104; M.scatola(c, an, q, q, zp - .7, zt - .05, INTON); M.w = 0; M.scatola(c, an, q + .5, q + .5, zp - .7, zp + .35, SERENA); M.scatola(c, an, q + .3, q + .3, zp + .35, zp + .6, SERENA); M.scatola(c, an, q + .3, q + .3, zt - .95, zt - .6, SERENA); BLOCCO.append(rettangolo(c, an, q + .4, q + .4))
+        for n_, r in ((-e2, e1), (-e1, -e2)):
+            m = c + n_ * (q / 2 + .16); AN = math.degrees(math.atan2(r[1], r[0])); w_ = lambda s, d=0.: m + r * (s) + n_ * d; M.w = 104; M.muro(m - r * .95, m + r * .95, zp + 1.5, zp + 5.3, INTON, [("arco", .95, zp + 2.1, 1.12, 2.75, INTON, .5)]); M.w = 0; finestra(M, w_, AN, 0, zp + 2.0, 1.3, 2.95)
+            for s in (-1, 1): M.scatola(m + r * s * .45 + n_ * .12, AN, .22, .35, zp + 1.15, zp + 1.7, SERENA)
+            if i != 3 and n_ @ np.array([1., -1.]) > 0: M.scan("profeta", *(m - n_ * .05), zp + 2.12, 2.15, math.degrees(math.atan2(n_[1], n_[0])), 0, True, ripiego="dante")
+    us = [(q - .45 + (23.2 - 2 * q + .9) / 3 * j) / 23.2 for j in range(4)]; vs = [(q - .45 + (31.4 - 2 * q + .9) / 4 * j) / 31.4 for j in range(5)]; us[0], us[3], vs[0], vs[4] = .035, .965, .026, .974
+    for x in range(3):
+        for y in range(4):
+            crociera(M, (G(us[x], vs[y]), G(us[x + 1], vs[y]), G(us[x + 1], vs[y + 1]), G(us[x], vs[y + 1])), zi + .02, zi + 3.05, INTON, n=8); c = G((us[x] + us[x + 1]) / 2, (vs[y] + vs[y + 1]) / 2); M.scatola(c, 0, .5, .16, zi + .4, zi + .52, OROLOGIO, w=1)
+            if x and y: colonna_c(M, G(us[x], vs[y]), -2, zp, zi)
+    E = offset(U, 1.35); ze, zc = zt - .02, 67.0; m0, m1 = (E[0] + E[1]) / 2, (E[2] + E[3]) / 2; d = (m1 - m0) / lung(m0, m1); r0, r1 = m0 + d * 12.6, m1 - d * 12.6; pt = lambda p, z: [*p, z]
+    for P in ([pt(E[0], ze), pt(E[1], ze), pt(r0, zc)], [pt(E[1], ze), pt(E[2], ze), pt(r1, zc), pt(r0, zc)], [pt(E[2], ze), pt(E[3], ze), pt(r1, zc)], [pt(E[3], ze), pt(E[0], ze), pt(r0, zc), pt(r1, zc)]):
+        P = np.array(P); e = P[1] - P[0]; e /= np.linalg.norm(e); N = np.cross(P[1] - P[0], P[2] - P[0]); N /= np.linalg.norm(N); g = np.cross(N, e); M.tri(P, [[(p - P[0]) @ e, (p - P[0]) @ g] for p in P], COPPI, [0, 1, 2] if len(P) == 3 else [0, 1, 2, 0, 2, 3], N, w=77)
+    M.piano(E, ze - .16, LEGNO, True); M.fascia(E, ze - .16, .16, .02, LEGNO); M.mensole(U, ze - .42, .24, 1.2, .55, LEGNO)
+    p = np.array([-137.75, -368.55]); g = 48.5; M.tornio(*p, [(1.75, g - .2), (1.75, g + .14), (1.2, g + .14), (1.12, g + .3), (1.05, g + .86), (1.18, g + .98), (1.16, g + 1.05), (.1, g + 1.05)], 8, SERENA, 22.5, False); M.scan("porcellino", *p, g + 1.0, 1.32, 212, 1); BLOCCO.append(poligono(*p, 1.3, 8, 22.5)); return M
+def colonna_c(M, c, an, z0, z1, r=.40):
+    """colonna composita di pietra serena"""
+    M.scatola(c, an, r * 2.7, r * 2.7, z0, z0 + .18, SERENA); M.tornio(*c, [(r * 1.28, z0 + .18), (r * 1.32, z0 + .30), (r * 1.10, z0 + .40), (r * 1.18, z0 + .50), (r, z0 + .60), (r * 1.0, z0 + 2.2), (r * .84, z1 - 1.0), (r * .95, z1 - .95), (r * .82, z1 - .90), (r * .92, z1 - .55), (r * 1.30, z1 - .16)], 16, SERENA)
+    for k in range(8): a_ = R_(an + 45 * k); d = np.array([math.cos(a_), math.sin(a_)]); M.sfera(*(np.asarray(c) + d * r * (1.32 if k % 2 else 1.05)), z1 - (.22 if k % 2 else .55), .12, SERENA, 6)
+    M.scatola(c, an, r * 2.9, r * 2.9, z1 - .14, z1 + .02, SERENA); BLOCCO.append(poligono(*c, .5, 8, 22.5))
+@monumento
 def orsanmichele():
     U = np.array([(-93.3, -284.3), (-58.8, -284.7), (-58.7, -260.9), (-93.1, -260.4)]); z = 50.1; M = Mo("orsanmichele", -76, -272.5, z, (160, 28)); M.w = 0
     for i in range(4):
@@ -616,7 +777,7 @@ def orsanmichele():
             for e in ([0] if n_ == 1 else [-W / 6, W / 6]): M.colonna(*(c + t * e), f[2], f[2] + f[4] - W * .5, .13, MARMO, 8)
             nl = n_ + 1; zt = f[2] + f[4] - W * .5; M.muro(c - t * W / 2, c + t * W / 2, zt - .2, zt + W * .28, SERENA, [("arco", W * (j + .5) / nl, zt - .19, W / nl * .78, W * .2, VETRATA, .1) for j in range(nl)], det=True)
         for j in range(k + 1):                       # tabernacoli con le statue delle Arti
-            s = min(max(q * j, 1.5), L - 1.5); c = a + t * s + nr * .12; M.muro(c - t * 1.05, c + t * 1.05, z + .9, z + 7.2, MARMO, [("ogiva", 1.05, z + 1.9, 1.3, 4.2, SERENA, .55)], top=[(2.1, z + 7.2), (1.05, z + 9.4), (0, z + 7.2)]); M.statua(*(c - nr * .15), z + 1.95, 2.6, w=1 if (i + j) % 3 == 0 else 0); M.scatola(c + nr * .1, math.degrees(math.atan2(t[1], t[0])), 2.2, .5, z + .7, z + 1.1, MARMO)
+            s = min(max(q * j, 1.5), L - 1.5); c = a + t * s + nr * .12; M.muro(c - t * 1.05, c + t * 1.05, z + .9, z + 7.2, MARMO, [("ogiva", 1.05, z + 1.9, 1.3, 4.2, SERENA, .55)], top=[(2.1, z + 7.2), (1.05, z + 9.4), (0, z + 7.2)]); M.scan(("profeta", "togato", "profeta", "dante_l", "profeta")[(i * 3 + j) % 5], *(c - nr * .12), z + 1.95, 2.45, math.degrees(math.atan2(nr[1], nr[0])), 1 if (i + j) % 3 == 0 else 0, sx=-1 if j % 2 else 1); M.scatola(c + nr * .1, math.degrees(math.atan2(t[1], t[0])), 2.2, .5, z + .7, z + 1.1, MARMO)
     M.mensole(U, 87.0, 1.6, 1.1, 1.5, SERENA, larg=.4); M.prisma(offset(U, 1.15), 88.6, 90.0, CONCI, LASTRE, CONCI); c = U.mean(0); r0, r1 = c + [-6.5, .1], c + [6.5, -.1]; A = offset(U, .3)
     M.quad([*A[0], 90], [*A[1], 90], [*r1, 93.2], [*r0, 93.2], COPPI); M.quad([*A[2], 90], [*A[3], 90], [*r0, 93.2], [*r1, 93.2], COPPI); M.tri([[*A[1], 90], [*A[2], 90], [*r1, 93.2]], [[0, 0], [24, 0], [12, 12]], COPPI, [0, 1, 2]); M.tri([[*A[3], 90], [*A[0], 90], [*r0, 93.2]], [[0, 0], [24, 0], [12, 12]], COPPI, [0, 1, 2]); BLOCCO.append(U); return M
 @monumento
@@ -624,6 +785,24 @@ def bargello():
     M = Mo("bargello", 145, -283, 50, (150, 70)); S = rettangolo((160.0, -284.7), -17, 6.0, 6.0); M.w = 0
     for i in range(4): M.muro(S[i], S[(i + 1) % 4], 60, 103.0, CONCI, [("arco", 3, 94.5, 2.3, 5.8, BUIO, .7), ("rett", 3, 85, .5, 1.6, BUIO, .4), ("rett", 3, 74, .5, 1.6, BUIO, .4)])
     B = offset(S, .8); M.mensole(S, 101.6, 1.4, .8, 1.1, CONCI, det=False, larg=.4); M.prisma(B, 103, 104.2, CONCI, LASTRE, CONCI); M.merli(B, 104.2, 1.7, 1.1, .4, .85, CONCI)
+    # il palazzo: pietraforte, due marcapiani, bifore, coronamento ad archetti con i merli; alto 27,5 m su via del Proconsolo e 24 dietro (LiDAR)
+    z = 48.3; M.w = 104
+    def bifora(W, AN, s, zb, w, h, prof=.55):
+        c = W(s, -prof + .16); zi = zb + h - w / 2; M.colonna(*c, zb, zi - .1, .11, MARMO, 8); t_ = W(1) - W(0); M.muro(c - t_ * w / 2, c + t_ * w / 2, zi - .15, zi + w * .46, SERENA, [("arco", w * q_, zi - .14, w * .40, w * .22, None, .1) for q_ in (.25, .75)], det=True); anello(M, W, s, zi, w / 2, w / 2 + .42, .06, INTON, 14); M.scatola(W(s, .08), AN, w + .7, .28, zb - .28, zb, SERENA)
+    def lato(a, b, zt, sporto, f1, f2, basse=(), porta=None):
+        L, t, nr, AN, W = telaio(a, b); fo = [("arco", s, z + 9.9, 2.3, 4.5, VETRATA, .55) for s in f1] + [("arco", s, z + 18.3, 1.9, 3.5, VETRATA, .55) for s in f2 if zt > 73] + [("rett", s, z + 17.6, 1.2, 2.0, VETRATA, .4) for s in f2 if zt <= 73] + [("rett", s, z + 4.6, 1.0, 1.3, BUIO, .5) for s in basse]
+        if porta: fo.append(("arco", porta, z + .05, 2.7, 4.9, LEGNO, .7)); anello(M, W, porta, z + .05 + 4.9 - 1.35, 1.35, 2.1, .08, SERENA, 16); M.scatola(W(porta, .1), AN, 4.4, .3, z + 5.9, z + 6.2, SERENA)
+        M.muro(a, b, z - 1.2, zt, INTON, [f for f in fo if f[1] - f[3] / 2 > .6 and f[1] + f[3] / 2 < L - .6]); [bifora(W, AN, s, z + 9.9, 2.3, 4.5) for s in f1]; [bifora(W, AN, s, z + 18.3, 1.9, 3.5) for s in f2 if zt > 73]
+        [M.scatola(W(s, .08), AN, 1.8, .26, z + 17.3, z + 17.6, SERENA) or M.scatola(W(s, .08), AN, 1.7, .22, z + 19.6, z + 19.85, SERENA) for s in f2 if zt <= 73]
+        for zz in (z + 9.3, z + 17.0): M.cornice([W(0), W(L)], zz, .32, .26, SERENA, False)
+        M.scatola(W(L / 2, .1), AN, L, .3, z - 1.2, z + .7, INTON); o = .75 if sporto else .12
+        if sporto: M.mensole([W(0), W(L)], zt - 2.1, 1.5, .75, 1.25, SERENA, False, det=False, larg=.34)
+        A, B = W(-(o if sporto else 0), o), W(L + (o if sporto else 0), o); zp = zt - .6 if sporto else zt - .1
+        M.muro(A, B, zp, zt + 1.2, INTON); M.muro(B - nr * .5, A - nr * .5, zt - .8, zt + 1.2, INTON); M.quad([*A, zt + 1.2], [*B, zt + 1.2], [*(B - nr * .5), zt + 1.2], [*(A - nr * .5), zt + 1.2], SERENA); M.quad([*B, zp], [*A, zp], [*(A - nr * (o + .1)), zp], [*(B - nr * (o + .1)), zp], INTON); M.merli([A, B], zt + 1.2, 1.45, 1.15, .5, .95, INTON, False)
+    ov, sv = (155.9, -287.3), (150.5, -319.5)
+    lato((156.2, -280.7), ov, 76.2, True, (3.6,), (3.6,)); lato(ov, sv, 76.2, True, (3.6, 9.2, 15.0, 20.8, 26.6, 30.6)[:5], (3.6, 9.2, 15.0, 20.8, 26.6), (3.6, 9.2, 26.6), 17.9)
+    lato(sv, (169.6, -322.1), 76.2, True, (4.4, 9.8, 15.2), (4.4, 9.8, 15.2), (4.4, 15.2)); lato((169.6, -322.1), (218.3, -322.0), 72.4, False, np.arange(4.5, 46, 6.6), np.arange(4.5, 46, 6.6), np.arange(4.5, 46, 6.6))
+    lato((218.3, -322.0), (219.2, -285.9), 72.4, False, np.arange(4.2, 34, 6.9), np.arange(4.2, 34, 6.9), (4.2, 18.0, 31.8)); lato((219.2, -285.9), (177.4, -282.2), 72.4, False, np.arange(4.4, 40, 6.6), np.arange(4.4, 40, 6.6), np.arange(4.4, 40, 6.6), 21.0 - .1); lato((177.4, -282.2), (163.9, -281.0), 76.2, True, (3.4, 9.6), (3.4, 9.6), (3.4,)); M.w = 0
     # campanile della Badia Fiorentina, esagonale a cuspide
     x, n = 123.1, -281.0; M.tornio(x, n, [(3.15, 58), (3.15, 98.0)], 6, CONCI, 0, False); R = poligono(x, n, 2.8, 6, 0)
     for i in range(6): a, b = R[i], R[(i + 1) % 6]; l = lung(a, b); [M.muro(a, b, zz, zz + 5.6, SERENA, [("arco", l / 2, zz + .5, 1.5, 4.4, BUIO, .3, MARMO)]) for zz in (84.5, 91.8)]; M.muro(a, b, 98, 98.05, CONCI, top=[(l, 98), (l / 2, 101.4), (0, 98)])
@@ -632,8 +811,14 @@ def bargello():
 @monumento
 def pitti():
     U = np.array(IMP["Pitti"][0]); a, b = U[9], U[7]; z = 56.5; L = lung(a, b); t = (b - a) / L; nr = np.array([t[1], -t[0]]); M = Mo("pitti", -468, -890, z, (150, 34)); M.bug = 1; W = lambda s, d=0: a + t * s + nr * d; o = .5; n = 23; q = L / n; c0, c1 = 5, 18; zz = [57.0, 70.4, 82.8, 96.0]
-    gr = lambda s: g_(*W(s, 2)); F = [("arco", q * (j + .5), max(gr(q * (j + .5)) + (.2 if j % 4 == 3 else 2.4), 56.0), 3.7, 8.2 - (0 if j % 4 == 3 else 2), LEGNO if j % 4 == 3 else VETRATA, .9, CONCI) for j in range(n)]; M.muro(W(0, o), W(L, o), 53, zz[1], CONCI, F)
-    for k, (s0, s1, zt) in enumerate(((0, n, 1), (c0, c1, 2))): j0, j1 = s0, s1; M.muro(W(q * s0, o), W(q * s1, o), zz[k + 1], zz[k + 2], CONCI, [("arco", q * (j - s0 + .5), zz[k + 1] + 1.6, 3.5, 7.6, VETRATA, .9, CONCI) for j in range(s0, s1)]); M.cornice([W(q * s0, o), W(q * s1, o)], zz[k + 1] - .5, .8, .9, SERENA, False); balaustra(M, [W(q * s0, o + .7), W(q * s1, o + .7)], zz[k + 1] + .35, 1.1, SERENA, passo=.5, piedi=q)
+    zb = 56.75; F3 = lambda s, d=0.: W(s, d)          # il bugnato e' quello vero, a moduli di due campate; portone al centro
+    for j in range(0, n, 2):
+        s0, s1 = q * j, q * min(j + 2, n); M.ext = (0, 0, NB + FV["pitti"]["i"], 0); al = 39.25 if j >= c0 and j + 2 <= c1 else 27.0; G = box(s0, 0, s1, 27.0)
+        for g0, g1 in ((max(s0, q * c0), min(s1, q * c1)),): G = G.union(box(g0, 26.9, g1, 39.25)) if g1 > g0 else G
+        if s0 < q * 11.5 < s1: a_ = np.linspace(0, math.pi, 15); G = G.difference(Polygon([(q * 11.5 + 2.05, -1), (q * 11.5 + 2.05, 6.4)] + [(q * 11.5 + 2.05 * math.cos(g), 6.4 + 2.05 * math.sin(g)) for g in a_] + [(q * 11.5 - 2.05, -1)]))
+        poli(M, W, nr, G, o, zb, BOTTEGA, s0)
+    M.muro(W(0, o), W(L, o), 52.5, zb, CONCI); cx = q * 11.5; M.muro(W(cx - 2.05, o - 1.4), W(cx + 2.05, o - 1.4), zb - 1, zb + 9, LEGNO); [M.muro(*((W(cx - 2.05, o), W(cx - 2.05, o - 1.4)) if e < 0 else (W(cx + 2.05, o - 1.4), W(cx + 2.05, o)))[::-1 if False else 1], zb - 1, zb + 8.5, CONCI) for e in (-1, 1)]; anello(M, W, cx, zb + 6.4, 2.04, 2.4, o + .02, CONCI)
+    for k, (s0, s1) in enumerate(((0, n), (c0, c1))): M.cornice([W(q * s0, o), W(q * s1, o)], zz[k + 1] - .5, .8, .9, SERENA, False); balaustra(M, [W(q * s0, o + .7), W(q * s1, o + .7)], zz[k + 1] + .35, 1.1, SERENA, passo=.5, piedi=q)
     M.cornice([W(q * c0, o), W(q * c1, o)], zz[3] - .6, 1.0, 1.1, SERENA, False); [M.cornice([W(q * s0, o), W(q * s1, o)], zz[2] - .4, .9, .9, SERENA, False) for s0, s1 in ((0, c0), (c1, n))]
     for s in (c0, c1): p, r = W(q * s, o), W(q * s, -9); M.muro(*((r, p) if s == c0 else (p, r)), zz[2], zz[3], CONCI)
     M.muro(W(0, -6), W(0, o), 53, zz[2], CONCI); M.muro(W(L, o), W(L, -6), 53, zz[2], CONCI); M.piano([W(0, o), W(0, -2), W(L, -2), W(L, o)], zz[2], LASTRE); M.piano([W(q * c0, o), W(q * c0, -2), W(q * c1, -2), W(q * c1, o)], zz[3] + .3, LASTRE); return M
@@ -656,6 +841,141 @@ def sinagoga():
 def pazzi():
     x, n = 564.9, -561.0; M = Mo("pazzi", x, n, 46.8, (90, 25)); M.tornio(x, n, [(5.9, 60), (5.9, 66.4)], 20, INTON, w=6); M.tornio(x, n, [(6.3, 66.2), (6.3, 66.7), (1.3, 70.4)], 20, COPPI); lanterna(M, x, n, 70.0, .9, 4.0, MARMO); return M
 # =============================================================================================== PIAZZALE
+OCRA, ROSSO, CREMA, VERDEC, CELESTE, LEGNOS, MROSSO, SIENA = 96, 97, 98, 99, 100, 101, 102, 103
+@monumento
+def repubblica():
+    """Arcone (1895) e portici di Piazza della Repubblica: fronte dalle foto vere, loggiato percorribile da Via Porta Rossa a Via del Campidoglio"""
+    FV = json.load(open(f"{CACHE}/palazzi.json")); NB = len(json.load(open(f"{CACHE}/botteghe.json"))); z = 48.66; M = Mo("repubblica", -200, -220, z, (70, 24)); M.w = OCRA
+    O = np.array([-198.2, -245.9]); t = np.array([-.01064, .99994]); nr = np.array([t[1], -t[0]]); W = lambda s, d=0.: O + t * s - nr * d; c = 57.6; H8 = 12.5; F = BOTTEGA; AN = math.degrees(math.atan2(t[1], t[0]))
+    def strato(k): M.ext = (0, 0, NB + FV[k]["i"], 0)
+    def foto(k, s0, sa, sb, d, z0, z1, fori=(), sp=.5):          # parete con la foto: s0 = dove comincia il riquadro della foto
+        strato(k); M.muro(W(sa, d), W(sb, d), z + z0, z + z1, F, [(f[0], f[1] - sa, z + f[2], f[3], f[4], None, f[5] if len(f) > 5 else sp, INTON) for f in fori], u0=sa - s0)
+    def corpo(k, s0, sa, sb, d0, d1, z0, z1, u=None):          # blocco sporgente: davanti la foto, intorno l'intonaco
+        foto(k, s0, sa, sb, d0, z0, z1); a, b, e, f = W(sa, d0), W(sb, d0), W(sb, d1), W(sa, d1); M.muro(f, a, z + z0, z + z1, INTON); M.muro(b, e, z + z0, z + z1, INTON); M.piano([a, b, e, f], z + z1, INTON); M.piano([a, b, e, f], z + z0, INTON, True)
+    def fusto(k, s0, sc, d, prof, n=10):          # colonna addossata: la foto e' proiettata di fronte, la forma e' tonda
+        strato(k); A = np.linspace(-1.62, 1.62, n + 1)
+        for (r0, z0), (r1, z1) in zip(prof[:-1], prof[1:]):
+            P, U, N, I = [], [], [], []
+            for r, zz in ((r0, z0), (r1, z1)):
+                for a in A: q = W(sc + math.sin(a) * r, d - math.cos(a) * r); P.append([*q, z + zz]); U.append([sc + math.sin(a) * r * .94 - s0, zz]); nn = t * math.sin(a) + nr * math.cos(a); N.append([*nn, (r0 - r1) / max(z1 - z0, .05)])
+            for i in range(n): I += [i, i + 1, i + n + 2, i, i + n + 2, i + n + 1]
+            N = np.array(N); N /= np.linalg.norm(N, axis=1, keepdims=True); M.tri(P, U, F, I, N)
+    # ---------------------------------------------------------------- arcone
+    R, ZI = 5.95, 12.55; arcoF = lambda s: ("arco", s, 0, 2 * R, ZI + R, 1.0)
+    for k, s0, sa, sb, e in (("arco_sx", c - 12.75, c - H8, c, -1), ("arco_dx", c, c, c + H8, 1)):
+        # meta' fronte: il grande arco e' tagliato a meta' sull'asse
+        strato(k); q = np.linspace(0, math.pi / 2, 15); P = [(R * math.sin(a), ZI + R * math.cos(a)) for a in q] + [(R, 0)]; por = 9.6
+        ring = [(0, 32.2), (0, ZI + R)] + P[1:] + [(H8, 0), (H8, 32.2)]; ring = [(c + e * u, v) for u, v in ring]; ring = ring if e < 0 else ring[::-1]
+        G = Polygon(ring).buffer(0).difference(Polygon([(c + e * por - .9, -.1), (c + e * por + .9, -.1), (c + e * por + .9, 4.75), (c + e * por - .9, 4.75)])); G = orient(G); V = np.array(G.exterior.coords)[:-1]; I = earcut.triangulate_float64(V, np.array([len(V)], np.uint32))
+        M.tri([[*W(u, -.9), z + v] for u, v in V], [[u - s0, v] for u, v in V], F, I, np.array([nr[0], nr[1], 0.]))
+        for u0, u1, v0, v1 in ((-.9, -.9, 0, 4.75), (.9, .9, 0, 4.75)): a, b = W(c + e * por + u0, -.9), W(c + e * por + u1, 1.0); M.muro(*((b, a) if u0 > 0 else (a, b)), z, z + 4.75, INTON)
+        M.piano([W(c + e * por - .9, -.9), W(c + e * por + .9, -.9), W(c + e * por + .9, 1.0), W(c + e * por - .9, 1.0)], z + 4.75, INTON, True)
+        for sc in (7.78, 11.62):
+            sc = c + e * sc; fusto(k, s0, sc, -1.0, [(.86, 0), (.86, .5), (.74, .62), (.66, .8), (.62, 8.1), (.80, 8.35), (.84, 8.8)]); fusto(k, s0, sc, -1.0, [(.78, 12.2), (.76, 12.7), (.62, 12.9), (.57, 19.6), (.66, 19.8), (.84, 21.05)])
+        a, b = sorted((c + e * 6.5, c + e * 12.85)); corpo(k, s0, a, b, -2.05, -.9, 8.8, 10.35); corpo(k, s0, max(a - .25, c - 12.75), min(b + .25, c + 12.75), -2.45, -.9, 10.35, 10.95); a1, b1 = sorted((c + e * 6.8, c + e * 12.6)); corpo(k, s0, a1, b1, -1.95, -.9, 10.95, 12.2)
+        corpo(k, s0, a1, b1, -1.95, -.9, 21.05, 23.9); corpo(k, s0, *sorted((c + e * 6.2, c + e * 12.75)), -2.9, -.9, 23.9, 25.9)
+        corpo(k, s0, *sorted((c, c + e * 6.2)), -1.75, -.9, 23.7, 25.2); corpo(k, s0, *sorted((c, c + e * 12.75)), -1.8, -.9, 30.7, 32.2)
+        corpo(k, s0, *sorted((c, c + e * H8)), -1.05, -.65, 32.2, 34.0)
+        for sc in (7.78, 11.62): sc = c + e * sc; corpo(k, s0, sc - .62, sc + .62, -1.95, -.9, 25.9, 27.9); p = W(sc, -1.42); M.scatola(p, AN, .95, .85, z + 27.9, z + 28.2, STATUA); M.w = 0; M.scan("matrona_b" if int(sc) % 2 else "togato", p[0], p[1], z + 28.2, 3.15, math.degrees(math.atan2(*(W(0, 1) - W(0, 0))[::-1])), 0); M.w = OCRA
+        # fianchi e retro dell'attico
+        q0, q1 = W(c + e * H8, -.9), W(c + e * H8, 3.4); M.muro(*((q0, q1) if e > 0 else (q1, q0)), z + 25, z + 32.2, INTON); q1 = W(c + e * H8, .1); M.muro(*((q0, q1) if e > 0 else (q1, q0)), z, z + 26, INTON)
+    a, b = W(c - H8, 3.4), W(c + H8, 3.4); M.muro(b, a, z + 25, z + 32.2, INTON); M.piano([W(c - H8, -.9), W(c + H8, -.9), b, a], z + 32.2, PIOMBO); M.muro(W(c + H8, -.65), W(c - H8, -.65), z + 32.2, z + 34, INTON)
+    # volta a cassettoni sopra Via degli Strozzi
+    D0, D1, nA, nD = -.9, 12.5, 15, 9; TH = np.linspace(0, math.pi, nA + 1); DD = np.linspace(D0 + .5, D1 - .3, nD + 1); pt = lambda th, d, r=R: [*W(c - r * math.cos(th), d), z + ZI + r * math.sin(th)]
+    def spicchio(t0, t1, d0, d1, r, w=OCRA): A, B, C, E = pt(t0, d0, r), pt(t1, d0, r), pt(t1, d1, r), pt(t0, d1, r); M.quad(A, B, C, E, INTON, [[0, 0], [r * (t1 - t0), 0], [r * (t1 - t0), d1 - d0], [0, d1 - d0]], w=w)
+    for i in range(nA):
+        spicchio(TH[i], TH[i + 1], D0, DD[0], R); spicchio(TH[i], TH[i + 1], DD[-1], D1, R)
+        for j in range(nD):
+            t0, t1, d0, d1 = TH[i], TH[i + 1], DD[j], DD[j + 1]; et, ed = (t1 - t0) * .17, (d1 - d0) * .15; T0, T1, E0, E1 = t0 + et, t1 - et, d0 + ed, d1 - ed; r2 = R + .30
+            spicchio(t0, t1, d0, E0, R); spicchio(t0, t1, E1, d1, R); spicchio(t0, T0, E0, E1, R); spicchio(T1, t1, E0, E1, R); spicchio(T0 + et * .5, T1 - et * .5, E0 + ed * .5, E1 - ed * .5, r2, LEGNOS if False else OCRA)
+            for (p, q), (g, h) in (((T0, E0), (T1, E0)), ((T1, E0), (T1, E1)), ((T1, E1), (T0, E1)), ((T0, E1), (T0, E0))):
+                mz = lambda a_, b_: (a_ + (T0 + T1 - 2 * a_) * .13, b_ + (E0 + E1 - 2 * b_) * .10); (p2, q2), (g2, h2) = mz(p, q), mz(g, h); M.quad(pt(p, q), pt(g, h), pt(g2, h2, r2), pt(p2, q2, r2), INTON, [[0, 0], [1, 0], [1, .3], [0, .3]])
+    DP, HP = 6.4, 7.5          # profondita' del loggiato, altezza degli archi
+    for e in (-1, 1):          # piedritti della volta, con l'arco del loggiato che la attraversa
+        a, b = W(c + e * R, -.9), W(c + e * R, D1); L = D1 + .9; f = [("arco", 3.7 + .9 if e < 0 else L - 4.6, z, 4.6, HP, None, .8)]; M.muro(*((a, b) if e < 0 else (b, a)), z - .4, z + ZI, INTON, f)
+        a, b = W(c + e * (R - .0), -.9), W(c + e * R, D1); M.cornice([a, b] if e < 0 else [b, a], z + ZI - .75, .7, .35, INTON, False); M.fascia([a, b] if e < 0 else [b, a], z + 8.6, .35, .15, INTON, False)
+        M.muro(*((W(c + e * (R + .8), DP), W(c + e * (R + .8), 1.0)) if e < 0 else (W(c + e * (R + .8), 1.0), W(c + e * (R + .8), DP))), z, z + 8.9, INTON, [("arco", (DP - 3.7 if e < 0 else 2.7), z, 4.6, HP, None, .01)])
+    a, b = W(c + 5.35, D1), W(c - 5.35, D1); M.muro(b * 0 + W(c + 7, D1), W(c - 7, D1), z + 0, z + 27.6, INTON, [("arco", 7., z, 10.3, ZI + 5.4, None, .5)]); M.cornice([W(c + 7, D1), W(c - 7, D1)], z + 26.6, .9, .7, INTON, False)
+    # ---------------------------------------------------------------- ali e loggiato
+    camp = []          # (inizio, fine, inizio dello strato, larghezza e centro dell'arco)
+    p1, p2 = (c - H8 - 14.1) / 5, (112.8 - 11.5 - c - H8) / 5
+    for j in range(5): camp.append((14.1 + p1 * j, 14.1 + p1 * (j + 1), j % 2)); camp.append((c + H8 + p2 * j, c + H8 + p2 * (j + 1), j % 2))
+    colonne = [14.1 + p1 * j for j in range(5)] + [c + H8 + p2 * j for j in range(1, 6)]
+    for sa, sb, j in camp:
+        s0 = sa - 6.2 * j; sc = (sa + sb) / 2 + (.22 if j == 0 else .17); foto("ala", s0, sa, sb, 0, 0, 23.9, [("arco", sc, 0, 4.42, HP + .12, 1.0)]); corpo("ala", s0, sa, sb, -1.0, .3, 23.9, 25.0); corpo("ala", s0, sa, sb, -.42, 0, 19.2, 19.75); corpo("ala", s0, sa, sb, -.38, 0, 8.6, 10.2); corpo("ala", s0, sa, sb, -.55, 0, 10.2, 11.25); corpo("ala", s0, sa, sb, -.15, .35, 25.0, 26.45)
+        M.muro(W(sb, 1.0), W(sa, 1.0), z, z + 8.9, INTON, [("arco", sb - sc, z, 4.42, HP + .12, None, .01)])
+    # testate: campata d'angolo piu' larga, sul passaggio di Via degli Anselmi e verso Via del Campidoglio
+    for sa, sb, sc, la in ((0., 14.1, 6.0, 5.0), (101.3, 112.8, 107.0, 4.4)):
+        for x0, x1, u0 in ((sa, sc - 3.1, None), (sc - 3.1, sc + 3.1, 0.), (sc + 3.1, sb, 0.)):
+            s0 = x1 - 6.2 + 1.0 if u0 is None else x0 - u0; fo = [("arco", sc, 0, la, HP, 1.0)] if x0 < sc < x1 else []; foto("ala", s0, x0, x1, -.25, 0, 23.9, fo)
+            for q in ((-1.25, .3, 23.9, 25.0), (-.67, 0, 19.2, 19.75), (-.63, 0, 8.6, 10.2), (-.8, 0, 10.2, 11.25), (-.4, .35, 25.0, 26.45)): corpo("ala", s0, x0, x1, *q)
+        M.muro(W(sb, 1.0), W(sa, 1.0), z, z + 8.9, INTON, [("arco", sb - sc, z, la, HP, None, .01)]); [M.muro(W(q, 0 if (q - sa) * i > 0 else -.25), W(q, -.25 if (q - sa) * i > 0 else 0), z, z + 25, INTON) for q, i in ((sa, 1), (sb, 1))]
+    for q in colonne: j = 0; s0 = q; fusto("ala", s0 - 6.2, q, 0, [(.86, 0), (.86, .5), (.70, .65), (.66, .8), (.60, 7.7), (.74, 7.95), (.80, 8.6)]) ; fusto("ala", s0 - 6.2, q, 0, [(.60, 11.25), (.60, 11.8), (.50, 12.0), (.46, 18.2), (.62, 18.9), (.62, 19.2)])
+    M.muro(W(112.8, 0), W(112.8, .4), z + 8, z + 26.45, INTON); M.muro(W(0, .4), W(0, 0), z + 8, z + 26.45, INTON); M.piano([W(0, -.1), W(112.8, -.1), W(112.8, 1.2), W(0, 1.2)], z + 25.0, PIOMBO); M.muro(W(112.8, .35), W(0, .35), z + 24.4, z + 26.45, INTON)
+    # interno: pavimento di marmi a losanghe, soffitto a cassettoni, lampade, vetrine
+    neg = [(5, 1, "22"), (4, 1, "26"), (2, 0, "36"), (11, 0, "28"), (9, 1, "14"), (0, 0, "34")]; lay = open(f"{RAD}/src/shader/facciate.ts").read(); num = lambda k: [float(x) for x in re.search(k + r"\[\d+\]=float\[\d+\]\(([^)]*)\)", lay).group(1).split(",")]; uF, vF = num("uFac"), num("vFac"); NG = [tuple(map(int, x)) for x in re.findall(r"ivec2\((\d+),(\d+)\)", re.search(r"lNeg\[\d+\]=ivec2\[\d+\]\((.*?)\);", lay).group(1))]
+    def loggia(sa, sb, W, z, nb, DP=DP, zs=8.9, w=OCRA, colp=INTON, k0=0):
+        q = (sb - sa) / nb; M.w = w; M.piano([W(sa, 1), W(sb, 1), W(sb, DP), W(sa, DP)], z + zs, INTON, True); pav = max(g_(*W(s_, d_)) for s_ in np.arange(sa, sb, 1.) for d_ in (.2, 1.5, 3, 4.5, 6)) + .05
+        M.muro(W(sa, -.05), W(sb, -.05), z - .4, pav, PIETRA)
+        for j in range(nb):
+            a, b, m = sa + q * j, sa + q * (j + 1), sa + q * (j + .5); y = pav; A = 2.05; B = q / 2 - .15; dm = (1.0 + DP) / 2; ro = lambda k: [W(m - B * k, dm), W(m, dm - A * k), W(m + B * k, dm), W(m, dm + A * k)]
+            M.piano([W(a, -.05), W(b, -.05), W(b, DP), W(a, DP)], y, INTON, w=CREMA, buchi=[ro(1.)]); M.piano(ro(1.), y, INTON, w=MROSSO, buchi=[ro(.72)]); M.piano(ro(.72), y, INTON, w=VERDEC, buchi=[ro(.36)]); M.piano(ro(.36), y, INTON, w=MROSSO)
+            for s_ in (a,): M.scatola(W(s_, dm), AN, .7, DP - 1.0, z + zs - .75, z + zs, INTON, sotto=INTON); M.scatola(W(s_, DP - .12), AN, .85, .3, z, z + zs, colp)
+            for f_ in (1 / 3, 2 / 3): M.scatola(W(a + q * f_, dm), AN, .26, DP - 1.0, z + zs - .32, z + zs, INTON, sotto=INTON); M.scatola(W(m, 1.0 + (DP - 1.0) * f_), AN, q, .26, z + zs - .30, z + zs, INTON, sotto=INTON)
+            M.scatola(W(m, dm), AN, .025, .025, z + 5.2, z + zs, PIOMBO); p = W(m, dm); M.sfera(p[0], p[1], z + 5.0, .23, OROLOGIO, 10, w=1); LUMI.append((p[0], p[1], z + 5.0))
+            # vetrina fotografata dentro un arco di legno
+            L_, bn = NG[(j * 7 + k0) % len(NG)]; u0, u1 = uF[L_ * 6 + bn] + .12, uF[L_ * 6 + bn + 1] - .12; h = min(vF[L_ * 6 + 1] - .1, 5.4); lw = u1 - u0; M.muro(W(a, DP), W(b, DP), z, z + zs, INTON, [("rett", q / 2, z + .1, lw, h, None, .3)]); A_, B_ = W(m - lw / 2, DP + .3), W(m + lw / 2, DP + .3); N = np.array([nr[0], nr[1], 0.])
+            M.ext = (0, 0, L_, 1); M.tri([[*A_, z + .1], [*B_, z + .1], [*B_, z + .1 + h], [*A_, z + .1 + h]], [[u0, .05], [u1, .05], [u1, .05 + h], [u0, .05 + h]], BOTTEGA, [0, 1, 2, 0, 2, 3], N)
+            if j: BLOCCO.append([W(a - .45, DP - .3), W(a + .45, DP - .3), W(a + .45, DP), W(a - .45, DP)])
+        M.scatola(W(sb, DP - .12), AN, .85, .3, z, z + zs, colp); M.scatola(W(sb, (1 + DP) / 2), AN, .7, DP - 1.0, z + zs - .75, z + zs, INTON, sotto=INTON)
+        LIBERO.append([W(sa, -1.2), W(sb, -1.2), W(sb, DP - .35), W(sa, DP - .35)]); IMPALCATI.append((np.array([W(sa, .1), W(sb, .1), W(sb, DP), W(sa, DP)]), pav))
+    loggia(9.0, c - R - .8, W, z, 6, k0=3); loggia(c + R + .8, 112.8, W, z, 8, k0=1)
+    M.muro(W(8.6, DP), W(9.0, DP), z, z + 8.9, INTON); M.piano([W(3, .6), W(9, .6), W(9, 11), W(3, 11)], z + 8.9, INTON, True)          # volta di Via degli Anselmi
+    for s_, e in ((3.4, 1), (8.6, -1)): M.muro(*((W(s_, 11), W(s_, 0)) if e < 0 else (W(s_, 0), W(s_, 11))), z - .3, z + 8.9, INTON, [("arco", (7.3 if e < 0 else 3.7), z, 4.4, HP, None, .5)])
+    M.muro(W(14, 11), W(-.3, 11), z - .3, z + 27, INTON, [("arco", 8, z, 5.0, HP, None, .5)])
+    LIBERO.append([W(c - R + .4, -4), W(c + R - .4, -4), W(c + R - .6, 14), W(c - R + .6, 14)]); LIBERO.append([W(3.6, -4), W(8.4, -4), W(8.4, 13), W(3.6, 13)]); LIBERO.append([W(c - R - 1.2, 1.6), W(c + R + 1.2, 1.6), W(c + R + 1.2, 5.8), W(c - R - 1.2, 5.8)])
+    BLOCCO.extend([[W(q - 1.0, -.7), W(q + 1.0, -.7), W(q + 1.0, 1.0), W(q - 1.0, 1.0)] for q in colonne]); BLOCCO.extend([[W(c + e * u0, -1.9), W(c + e * u1, -1.9), W(c + e * u1, 1.0), W(c + e * u0, 1.0)] for e in (-1, 1) for u0, u1 in ((6.0, 8.6), (10.6, 12.6))])
+    BLOCCO.extend([[W(a, -.4), W(b, -.4), W(b, 1.0), W(a, 1.0)] for a, b in ((0, 3.3), (8.7, 15.0), (100.4, 104.6), (109.4, 112.8))])
+    # ---------------------------------------------------------------- Palazzo delle Poste: stesso loggiato, in pietra bugnata; e il corpo verso Via del Campidoglio
+    for A_, B_, nb, zs, w in ((np.array([-197.4, -327.7]), np.array([-198.2, -245.9]), 13, 8.9, OCRA), (np.array([-199.4, -133.1]), np.array([-199.5, -114.9]), 3, 7.6, OCRA)):
+        L = lung(A_, B_); tt = (B_ - A_) / L; n2 = np.array([tt[1], -tt[0]]); W2 = lambda s, d=0.: A_ + tt * s - n2 * d; q = L / nb; ha = zs - 1.4; mm = CONCI if nb > 3 else INTON; M.w = w; M.bug = 0; zt = z + (.05 if nb > 3 else 0)
+        fo = [("arco", q * (j + .5), zt, 4.3, ha, None, 1.0) for j in range(nb)]; M.muro2(W2(0), W2(L), zt - .5, zt + zs + .72, mm, fo, 1.0); M.cornice([W2(0), W2(L)], zt + zs + .1, .75, .55, mm, False)
+        for j in range(nb):
+            cc = W2(q * (j + .5)); a_ = np.linspace(0, math.pi, 13)
+            for g0, g1 in zip(a_[:-1], a_[1:]):          # ghiera a conci
+                r0, r1 = 2.15, 2.75; zi = zt + ha - 2.15; Pq = [[*(W2(q * (j + .5) - r * math.cos(g), -.14)), zi + r * math.sin(g)] for r, g in ((r0, g0), (r1, g0), (r1, g1), (r0, g1))]; M.quad(*[Pq[i] for i in (3, 2, 1, 0)], mm)
+            for e in (-1, 1): p = W2(q * (j + .5) + e * 2.62, .4); M.scatola(p, AN, .95, 1.1, zt + ha - 2.4, zt + ha - 2.1, mm)
+        for j in range(nb + 1): p = W2(min(max(q * j, .5), L - .5), -.12); M.scatola(p, AN, 1.0, .3, zt - .4, zt + zs + .1, mm); BLOCCO.append(rettangolo(W2(min(max(q * j, .9), L - .9), .5), AN, q - 4.4, 1.1))
+        loggia(0, L, W2, zt, nb, zs=zs, w=w, colp=mm, k0=nb)
+    M.w = 0
+    # ---------------------------------------------------------------- Colonna dell'Abbondanza
+    x, n = -126.0, -178.9; g = float(ter(x, n)); M.w = 0; M.prisma(poligono(x, n, 1.9, 4, 45), g - .3, g + .35, PIETRA, PIETRA); M.prisma(poligono(x, n, 1.45, 4, 45), g + .35, g + .7, PIETRA, PIETRA); M.prisma(poligono(x, n, .95, 4, 45), g + .7, g + 2.4, PIETRA, PIETRA); M.cornice(poligono(x, n, .95, 4, 45), g + 2.15, .25, .15, PIETRA)
+    M.tornio(x, n, [(.82, g + 2.4), (.84, g + 2.6), (.70, g + 2.75), (.74, g + 2.9), (.62, g + 3.05), (.60, g + 5), (.52, g + 9.3), (.58, g + 9.4), (.55, g + 9.5), (.62, g + 9.95)], 20, PIETRA)
+    for a_ in range(4): p = np.array([x, n]) + .62 * np.array([math.cos(R_(45 + 90 * a_)), math.sin(R_(45 + 90 * a_))]); M.sfera(p[0], p[1], g + 10.0, .22, PIETRA, 8)
+    M.prisma(poligono(x, n, .72, 4, 45), g + 10.1, g + 10.7, PIETRA, PIETRA, PIETRA); M.prisma(poligono(x, n, 1.0, 4, 45), g + 10.7, g + 11.2, PIETRA, PIETRA, PIETRA); M.scan("matrona_a", x, n, g + 11.2, 2.8, 250, 2); BLOCCO.append(poligono(x, n, 1.5, 4, 45))
+    giostra(M, -147.0, -184.5, float(ter(-147, -184.5)))
+    return M
+def giostra(M, x, n, g):
+    """l'antica giostra: pedana, dodici montanti dorati, cavalli bianchi, fascione dipinto e telone chiaro a punta"""
+    R = 4.9; K = 12; P = lambda a, r: np.array([x + r * math.cos(R_(a)), n + r * math.sin(R_(a))]); M.tornio(x, n, [(R + .35, g), (R + .35, g + .12), (R + .1, g + .14), (R + .1, g + .34), (.1, g + .36)], 24, INTON, liscio=False, w=ROSSO)
+    M.tornio(x, n, [(1.25, g + .36), (1.25, g + 3.6)], 12, INTON, liscio=False, w=CREMA); M.tornio(x, n, [(1.3, g + .36), (1.35, g + .9), (1.27, g + .95)], 12, ORO, liscio=False); M.tornio(x, n, [(R + .15, g + 3.55), (.1, g + 3.55)][::-1], 24, INTON, liscio=False, w=CREMA)
+    M.tornio(x, n, [(R + .1, g + 3.2), (R + .25, g + 3.3), (R + .2, g + 3.55)], 24, INTON, liscio=False, w=ROSSO); M.tornio(x, n, [(R + .2, g + 3.55), (R + .35, g + 3.65), (R + .25, g + 3.75)], 24, ORO, liscio=False); M.tornio(x, n, [(R + .25, g + 3.75), (R + .4, g + 4.55)], 24, INTON, liscio=False, w=CELESTE); M.tornio(x, n, [(R + .4, g + 4.55), (R + .55, g + 4.62), (R + .45, g + 4.75)], 24, ORO, liscio=False)
+    M.tornio(x, n, [(R + .45, g + 4.75), (2.6, g + 5.9), (.75, g + 7.3), (.25, g + 7.9)], 24, INTON, liscio=False, w=CREMA); M.sfera(x, n, g + 8.15, .3, ORO, 10); M.tornio(x, n, [(.1, g + 8.4), (.02, g + 8.9)], 6, ORO)
+    for k in range(K):
+        a = 360 / K * k; p = P(a, R - .1); M.tornio(p[0], p[1], [(.05, g + .36), (.05, g + 3.55)], 6, ORO); p = P(a, R + .38); M.sfera(p[0], p[1], g + 4.6, .3, ORO, 6); p = P(a + 15, R + .30); M.sfera(p[0], p[1], g + 3.55, .07, OROLOGIO, 6, w=1)
+        for r, dz in ((3.9, .25 if k % 2 else -.05), (2.5, -.05 if k % 2 else .2)):
+            c = P(a + (8 if r < 3 else 0), r); h = g + 1.15 + dz; tg = np.array([-math.sin(R_(a)), math.cos(R_(a))]); W_ = ROSSO if k % 3 == 0 else (VERDEC if k % 3 == 1 else CELESTE); M.tornio(c[0], c[1], [(.022, g + .36), (.022, g + 3.55)], 5, ORO)
+            tubo3(M, [*(c - tg * .45), h], [*(c + tg * .40), h + .03], .21, .19, STATUA); tubo3(M, [*(c + tg * .38), h + .05], [*(c + tg * .72), h + .55], .14, .085, STATUA); tubo3(M, [*(c + tg * .70), h + .56], [*(c + tg * 1.0), h + .38], .095, .05, STATUA); tubo3(M, [*(c - tg * .55), h + .08], [*(c - tg * .85), h - .3], .05, .02, ORO)
+            M.scatola(c, math.degrees(math.atan2(tg[1], tg[0])), .34, .44, h + .12, h + .25, INTON, w=W_)
+            for u, v, f in ((.33, .1, .25), (.33, -.1, .45), (-.4, .1, -.3), (-.4, -.1, -.1)): q = c + tg * u + np.array([tg[1], -tg[0]]) * v; tubo3(M, [*q, h - .08], [*(q + tg * f * .6), h - .42], .06, .04, STATUA); tubo3(M, [*(q + tg * f * .6), h - .42], [*(q + tg * f * .35), h - .72], .038, .03, STATUA)
+    BLOCCO.append(poligono(x, n, R + .2, 12)); [LUMI.append((*P(a, 3.6), g + 3.4)) for a in (0, 90, 180, 270)]
+def tubo3(M, a, b, r0, r1, m, k=7, w=0):
+    a, b = np.array(a, float), np.array(b, float); v = b - a; l = np.linalg.norm(v); e = v / l; h1 = np.cross(e, [.31, .22, .93]); h1 /= np.linalg.norm(h1); h2 = np.cross(e, h1); V, N, I = [], [], []; R = [(-r0 * .7, .02), (-r0 * .35, r0 * .8), (0, r0), (l * .5, (r0 + r1) / 2 * 1.05), (l, r1), (l + r1 * .5, r1 * .75), (l + r1 * .8, .01)]
+    for u, r in R:
+        for j in range(k + 1): t = j / k * 2 * math.pi; nn = h1 * math.cos(t) + h2 * math.sin(t); V.append(a + e * u + nn * r); N.append(nn + e * (-.8 if u < 0 else (.8 if u > l else 0)))
+    for i in range(len(R) - 1):
+        for j in range(k): g = i * (k + 1) + j; I += [g, g + k + 2, g + 1, g, g + k + 1, g + k + 2]
+    N = np.array(N); N /= np.linalg.norm(N, axis=1, keepdims=True); M.tri(V, np.zeros((len(V), 2)), m, I, N, w)
 @monumento
 def piazzale():
     z = 103.0; M = Mo("piazzale", 745, -1110, z, (110, 12)); N1_, N2_ = [(677.4, -1077.6), (742.0, -1090.0)], [(742.3, -1083.6), (771.9, -1089.4)]; N3_ = [(771.4, -1097.0), (834.2, -1109.4)]; O1 = [(677.4, -1077.6), (669.6, -1106.8)]; O2 = [(665.6, -1120.4), (658.6, -1144.2), (678.3, -1167.0)]
@@ -679,10 +999,10 @@ def piazzale():
     # monumento con la copia del David in bronzo
     p = np.array([752.0, -1126.6]); g = 103.45; an = 118
     for k in range(4): M.tornio(*p, [(9.6 - k * .45, g - .6), (9.6 - k * .45, g + .17 * (k + 1)), (.1, g + .17 * (k + 1))], 8, LASTRE, 22.5, False)
-    y = g + .68; M.scatola(p, an, 4.6, 4.6, y, y + 1.0, MARMO); M.scatola(p, an, 3.2, 3.2, y + 1.0, y + 4.6, MARMO); M.scatola(p, an, 3.8, 3.8, y + 4.6, y + 5.1, MARMO); M.w = 1; david(M, p, y + 5.1, 5.17, an, w=1); M.w = 0
+    y = g + .68; M.scatola(p, an, 4.6, 4.6, y, y + 1.0, MARMO); M.scatola(p, an, 3.2, 3.2, y + 1.0, y + 4.6, MARMO); M.scatola(p, an, 3.8, 3.8, y + 4.6, y + 5.1, MARMO); M.scan("david", *p, y + 5.1, 5.17, an, 1)
     for i in range(4):
         d = np.array([math.cos(R_(an + i * 90)), math.sin(R_(an + i * 90))]); e = np.array([-d[1], d[0]]); c = p + d * 2.9; M.scatola(c, an + i * 90, 1.6, 3.0, y, y + 1.7, MARMO)
-        M.scatola(c, an + i * 90, .7, 2.2, y + 1.7, y + 2.2, STATUA, w=1); M.scatola(c + e * .7, an + i * 90, .75, .6, y + 2.1, y + 3.0, STATUA, w=1); M.sfera(*(c + e * .95), y + 3.3, .3, STATUA, w=1); M.scatola(c - e * .6, an + i * 90, .45, 1.2, y + 2.1, y + 2.55, STATUA, w=1)
+        M.scan("allegoria", *(c + d * .05), y + 1.7, 0.88, an + i * 90, 1, sx=-1 if i % 2 else 1)          # le quattro Allegorie delle Cappelle Medicee, in bronzo
     BLOCCO.append(rettangolo(p, an, 8, 8)); IMPALCATI.append((poligono(*p, 7.8, 8, 22.5), g + .6)); return M
 
 PIANI = json.load(open(f"{DATI}/monumenti_foto.json")) if os.path.exists(f"{DATI}/monumenti_foto.json") else []
@@ -712,5 +1032,5 @@ if __name__ == "__main__":
             if isinstance(q, tuple): a, t, S, Z = q; v = np.interp((c + .5 + VX0 - a[0]) * t[0] + (VN1 - r - .5 - a[1]) * t[1], S, Z)
             else: v = np.full(len(r), q)
             DK[r, c] = np.maximum(DK[r, c], v)
-        np.savez_compressed(f"{CACHE}/alti.npz", h=DK); json.dump(list(idx.values()), open(fidx, "w")); pickle.dump(dict(libero=LIBERO, blocco=BLOCCO, impalcati=IMPALCATI), open(f"{CACHE}/collisioni_extra.pkl", "wb"))
+        np.savez_compressed(f"{CACHE}/alti.npz", h=DK); json.dump(list(idx.values()), open(fidx, "w")); pickle.dump(dict(libero=LIBERO, blocco=BLOCCO, impalcati=IMPALCATI, lumi=LUMI), open(f"{CACHE}/collisioni_extra.pkl", "wb"))
     json.dump(FR, open(ff, "w")); print("totale", round(tot / 1e6, 2), "MB")

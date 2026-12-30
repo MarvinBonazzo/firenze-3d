@@ -6,7 +6,7 @@ import cv2
 from PIL import Image
 from concurrent.futures import ProcessPoolExecutor
 from rilievi import R
-import componi, botteghe
+import componi, botteghe, palazzi
 # campate (bordi), centri delle finestre, piani (quote dei marcapiani)
 G = {
  "34": ([-.29, 2.6, 5.6, 8.73], [1.1, 4.1, 7.05], [0, 5.12, 9.4, 13.04, 15.7]), "32": ([-.33, 2.6, 6.0, 9.12], [.85, 4.3, 7.7], [0, 5.5, 10.15, 14.0]),
@@ -56,12 +56,12 @@ def fai_botteghe():
     return out
 if __name__ == "__main__":
     ks = sys.argv[1:] or list(G)
-    with ProcessPoolExecutor(6) as ex: fb = ex.submit(fai_botteghe) if not sys.argv[1:] else None; Q = {k: (a, n, c) for k, a, n, c in ex.map(fai, ks)}; BO = fb.result() if fb and not fb.exception() else {}; fb and fb.exception() and print('botteghe non pronte:', repr(fb.exception()))
+    with ProcessPoolExecutor(6) as ex: fb = ex.submit(fai_botteghe) if not sys.argv[1:] else None; Q = {k: (a, n, c) for k, a, n, c in ex.map(fai, ks)}; BO = fb.result() if fb and not fb.exception() else {}; VE = {k: (a, n, c) for k, a, n, c in ex.map(palazzi.fai, list(palazzi.V))}; fb and fb.exception() and print('botteghe non pronte:', repr(fb.exception()))
     giu = lambda a, w, h: cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA); L = list(Q)
     big = np.concatenate([np.concatenate([giu(Q[k][0][..., :3], 384, 576), giu(Q[k][0][..., 3:].repeat(3, 2), 384, 576), giu(Q[k][1], 384, 576)]) for k in L], 1); Image.fromarray(big).save(f"{DATI}/facciate_prova.jpg", quality=88)
     if len(ks) < len(G) and not os.environ.get("PROVA"): sys.exit()
     sal = lambda f, a, q: Image.fromarray(a).save(f"{PUB}/{f}.webp", quality=q, method=5, exact=True, alpha_quality=70) if a.shape[-1] == 4 else Image.fromarray(a).save(f"{PUB}/{f}.webp", quality=q, method=5)
-    T = [Q[k] for k in L] + [BO[k] for k in BO]; n1 = (len(T) + 2) // 3
+    T = [Q[k] for k in L] + [BO[k] for k in BO] + [VE[k] for k in VE]; n1 = -(-len(T) // 15) * 5          # fogli da cinque righe: solo l'ultimo puo' avere caselle vuote
     # i livelli stanno in piu' colonne: molti telefoni non aprono immagini oltre 8192 punti di lato
     def foglio(f, w, h, da=0, a=None): Z = [giu(f(x), w, h) for x in T[da:a]]; r = min(8192 // h, len(Z)); Z += [np.zeros_like(Z[0])] * (-len(Z) % r); return np.concatenate([np.concatenate(Z[i:i + r]) for i in range(0, len(Z), r)], 1)
     sal("facciate", foglio(lambda x: x[0], 512, 768), 82); sal("facciate_n", foglio(lambda x: x[1], 256, 384), 86)
@@ -69,15 +69,17 @@ if __name__ == "__main__":
     sal("facciate_n_g", foglio(lambda x: x[1], 512, 768), 86)
     json.dump([[k, round(BO[k][2], 3)] for k in BO], open(f"{CACHE}/botteghe.json", "w")); f1 = lambda v: f"{v:.3f}"; U, C, V = [], [], []
     for k in L: u, c, v = G[k]; u0 = R[k]["u"][0]; U += [f1(x - u0) for x in (u + [u[-1]] * 6)[:6]]; C += [f1(x - u0) for x in (c + [c[-1]] * 5)[:5]]; V += [f1(x) for x in (v + [v[-1]] * 6)[:6]]
-    NG = [(L.index(k), b) for k, b in NEGOZI if k in L]; n = len(L); NT = len(T); open(f"{RAD}/src/shader/facciate.ts", "w").write(f"""// generato da scripts/17_facciate.py: misure in metri delle facciate fotografate ({', '.join(L)} di via dei Servi)
+    for k in VE: q = palazzi.V[k]; u, v = q["campate"], q["piani"]; G[k] = (u, [(a + b) / 2 for a, b in zip(u, u[1:])], v); R[k] = dict(u=(u[0], u[-1]), h=v[-1]); u0 = u[0]; U += [f1(x - u0) for x in (u + [u[-1]] * 6)[:6]]; C += [f1(x - u0) for x in (G[k][1] + [G[k][1][-1]] * 5)[:5]]; V += [f1(x) for x in (v + [v[-1]] * 6)[:6]]
+    json.dump({k: dict(i=i, nb=len(palazzi.V[k]["campate"]) - 1, passo=(palazzi.V[k]["campate"][-1] - palazzi.V[k]["campate"][0]) / (len(palazzi.V[k]["campate"]) - 1), nf=len(palazzi.V[k]["piani"]) - 1, h=palazzi.V[k]["piani"][-1]) for i, k in enumerate(VE)}, open(f"{CACHE}/palazzi.json", "w"))
+    NG = [(L.index(k), b) for k, b in NEGOZI if k in L]; n = len(L); NT = len(T); n2 = n + len(VE); LV = L + list(VE); Q.update(VE); open(f"{RAD}/src/shader/facciate.ts", "w").write(f"""// generato da scripts/17_facciate.py: misure in metri delle facciate fotografate ({', '.join(L)} di via dei Servi)
 export const FACCIATE = `
-const int NFAC={n};const int NNEG={len(NG)};const ivec2 lNeg[{len(NG)}]=ivec2[{len(NG)}]({','.join(f'ivec2({a},{b})' for a, b in NG)});      // piu' {NT - n} botteghe orafe nei livelli successivi
-const vec2 dFac[{n}]=vec2[{n}]({','.join(f"vec2({R[k]['u'][1] - R[k]['u'][0]:.3f},{R[k]['h']:.3f})" for k in L)});
-const ivec2 nFac[{n}]=ivec2[{n}]({','.join(f"ivec2({len(G[k][1])},{len(G[k][2]) - 1})" for k in L)});
-const vec3 mFac[{n}]=vec3[{n}]({','.join("vec3(" + ",".join(f1(x) for x in Q[k][2]) + ")" for k in L)});
-const float uFac[{n * 6}]=float[{n * 6}]({','.join(U)});
-const float cFac[{n * 5}]=float[{n * 5}]({','.join(C)});
-const float vFac[{n * 6}]=float[{n * 6}]({','.join(V)});
+const int NFAC={n};const int NBOT={len(BO)};const int NNEG={len(NG)};const ivec2 lNeg[{len(NG)}]=ivec2[{len(NG)}]({','.join(f'ivec2({a},{b})' for a, b in NG)});      // poi {len(BO)} botteghe orafe e {len(VE)} palazzi noti con la loro facciata: {', '.join(VE)}
+const vec2 dFac[{n2}]=vec2[{n2}]({','.join(f"vec2({R[k]['u'][1] - R[k]['u'][0]:.3f},{R[k]['h']:.3f})" for k in LV)});
+const ivec2 nFac[{n2}]=ivec2[{n2}]({','.join(f"ivec2({len(G[k][1])},{len(G[k][2]) - 1})" for k in LV)});
+const vec3 mFac[{n2}]=vec3[{n2}]({','.join("vec3(" + ",".join(f1(x) for x in Q[k][2]) + ")" for k in LV)});
+const float uFac[{n2 * 6}]=float[{n2 * 6}]({','.join(U)});
+const float cFac[{n2 * 5}]=float[{n2 * 5}]({','.join(C)});
+const float vFac[{n2 * 6}]=float[{n2 * 6}]({','.join(V)});
 `
 """)
     print({f: round(os.path.getsize(f"{PUB}/{f}.webp") / 1e6, 2) for f in ("facciate", "facciate_n", "facciate_a", "facciate_b", "facciate_c", "facciate_n_g")})

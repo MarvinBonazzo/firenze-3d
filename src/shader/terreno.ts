@@ -2,9 +2,9 @@ export const VS = /* glsl */`
 in vec3 position;in vec4 aN;               // aN: x,z angolo del riquadro, lato, distanza massima del livello
 uniform vec4 uRif;out vec3 vP;out vec3 vN;out float vD;
 void main(){
-  float c=aN.z/16.;vec2 g=position.xy*16.;vec2 p=aN.xy+g*c;
+  float c=aN.z/16.;vec2 g=position.xy*16.;vec2 p=aN.xy+.5+g*c;          // mezzo metro: i vertici cadono al centro delle celle misurate, cosi uno scalino resta largo un metro solo
   float d=length(vec3(p-uRif.xy,uRif.z));float t=clamp((d/aN.w-.62)/.32,0.,1.);
-  g-=fract(g*.5)*2.*t;p=aN.xy+g*c;
+  g-=fract(g*.5)*2.*t;p=aN.xy+.5+g*c;
   float h=altezza(p),e=max(c,1.);
   vN=normalize(vec3(altezza(p-vec2(e,0.))-altezza(p+vec2(e,0.)),2.*e,altezza(p-vec2(0.,e))-altezza(p+vec2(0.,e))));
   vP=vec3(p.x,h,p.y);vD=d;vec4 v=viewMatrix*vec4(vP,1.);gl_Position=projectionMatrix*v;
@@ -20,7 +20,8 @@ void main(){
 #ifdef RIFL
   taglia(vP);
 #endif
-  vec3 N=normalize(vN);vec2 p=vP.xz,dx=dFdx(p),dy=dFdy(p);float b=bordoA(p);float px=max(length(dx),length(dy));
+  vec3 N=normalize(vN);vec2 p=vP.xz,dx=dFdx(p),dy=dFdy(p);vec3 Ng=normalize(cross(dFdy(vP),dFdx(vP)));Ng*=sign(Ng.y);if(Ng.y>.985)N=normalize(mix(N,Ng,smoothstep(.02,.12,length(N-Ng))));      // accanto a un salto la normale dei vertici e' storta anche dove il suolo e' piatto: li' vale la pendenza vera
+  float b=bordoA(p);float px=max(length(dx),length(dy));
   if(b>0.&&vP.y<56.){float q=textureLod(tAlt,uvA(p),0.).r+49.;if(vP.y>q+.8&&min(min(abs(q-44.22),abs(q-40.)),abs(q-35.22))<.12)discard;}   // da lontano il terreno grezzo non deve coprire l'Arno
   if(b>0.&&vP.y<52.&&vP.y>42.){float q=textureLod(tAlt,uvA(p),0.).r+49.;if(q<46.4&&vP.y>q+.25&&length(vP-uCam)>12.)discard;}                    // sotto i muraglioni la rete larga del terreno farebbe dei denti: il muro vero e' dietro
   vec3 a;float ru=.95,ao=1.,sp=0.;vec3 em=vec3(0.);

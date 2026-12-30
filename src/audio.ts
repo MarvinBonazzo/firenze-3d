@@ -1,17 +1,27 @@
 import type { Gioco } from './gioco'
 import type { Vita } from './vita'
 import { U } from './shader/comune'
-// Tutti i suoni sono calcolati qui, a partire da rumore e oscillatori: nessun file audio, nessuna licenza da rispettare.
+// I rumori della citta' sono calcolati qui; la musica (Kevin MacLeod, CC BY 4.0) si scarica solo quando si accende l'audio.
+const BRANI = { giorno: ['mattino', 'arpe'], notte: ['liuto', 'sera'] }
 /** Torri campanarie: x, z, quota, nota fondamentale (Hz), rintocchi */
 const TORRI: [number, number, number, number, number][] = [[-28, 34, 120, 164, 7], [22, 426, 125, 147, 4], [585, 545, 105, 220, 6], [-600, 655, 95, 247, 6], [-545, -190, 95, 208, 6], [770, 1490, 160, 262, 5], [150, 290, 100, 294, 5], [-190, -200, 80, 233, 5]]
 const FIUME = [[-1536, -60], [-1000, 190], [-560, 400], [-216, 590], [274, 770], [850, 830], [1792, 920]], PESCAIE: [number, number][] = [[860, 850], [-1080, 160]]
 export class Suoni {
   c: AudioContext | null = null; acceso = false; private m!: GainNode; private amb: Record<string, { g: GainNode; p?: PannerNode }> = {}; private motore!: { o: OscillatorNode; o2: OscillatorNode; f: BiquadFilterNode; g: GainNode }; private tCampane = 9; private tUccelli = 2; private pm = 0; private tk = 0; private eco!: ConvolverNode; private eg!: GainNode; private r1!: AudioBuffer
-  accendi() {
-    if (!this.c) this.monta(); this.acceso = true; this.c!.resume(); this.m.gain.cancelScheduledValues(0); this.m.gain.setTargetAtTime(.9, this.c!.currentTime, .4)
+  musica = true; private mus: { el: HTMLAudioElement; g: GainNode; nome: string }[] = []; private brano = ''; private giro_ = { giorno: 0, notte: 0 }; private pausa = 0
+  /** un brano alla volta, con dissolvenza quando cambia l'atmosfera o la traccia finisce */
+  private suona(dt: number, no: number) {
+    const c = this.c!, t = c.currentTime, k = no > .5 ? 'notte' : 'giorno', L = BRANI[k], vuole = this.musica ? L[this.giro_[k] % L.length] : ''; if ((this.pausa -= dt) > 0 && vuole !== '') return
+    if (vuole !== this.brano) {
+      this.brano = vuole; for (const m of this.mus) { m.g.gain.cancelScheduledValues(t); m.g.gain.setTargetAtTime(0, t, .7); setTimeout(() => { if (m.nome !== this.brano) m.el.pause() }, 3500) }
+      if (vuole) { let m = this.mus.find(m => m.nome === vuole); if (!m) { const el = new Audio(import.meta.env.BASE_URL + 'musica/' + vuole + '.mp3'), g = c.createGain(); el.preload = 'auto'; g.gain.value = 0; c.createMediaElementSource(el).connect(g); g.connect(this.m); el.onended = () => { this.giro_[k]++; this.brano = '-'; this.pausa = 5 }; m = { el, g, nome: vuole }; this.mus.push(m) } m.el.currentTime = 0; m.el.play().catch(() => { this.brano = '-'; this.pausa = 3 }); m.g.gain.setTargetAtTime(.62, t, 1.1) }
+    }
   }
-  spegni() { this.acceso = false; if (!this.c) return; this.m.gain.setTargetAtTime(0, this.c.currentTime, .15); setTimeout(() => { if (!this.acceso) this.c?.suspend() }, 700) }
-  sospendi(via: boolean) { if (!this.c || !this.acceso) return; via ? this.c.suspend() : this.c.resume() }
+  accendi() {
+    if (!this.c) this.monta(); this.acceso = true; this.c!.resume(); this.m.gain.cancelScheduledValues(0); this.m.gain.setTargetAtTime(.9, this.c!.currentTime, .4); const m = this.mus.find(m => m.nome === this.brano); m?.el.play().catch(() => 0)
+  }
+  spegni() { this.acceso = false; if (!this.c) return; this.m.gain.setTargetAtTime(0, this.c.currentTime, .15); setTimeout(() => { if (!this.acceso) { for (const m of this.mus) m.el.pause(); this.c?.suspend() } }, 700) }
+  sospendi(via: boolean) { if (!this.c || !this.acceso) return; const m = this.mus.find(m => m.nome === this.brano); if (via) { m?.el.pause(); this.c.suspend() } else { this.c.resume(); m?.el.play().catch(() => 0) } }
   private buf(sec: number, f: (d: Float32Array, sr: number) => void) { const c = this.c!, b = c.createBuffer(1, sec * c.sampleRate, c.sampleRate); f(b.getChannelData(0), c.sampleRate); return b }
   private pann(x: number, y: number, z: number, rif = 12, roll = 1) { const p = this.c!.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = rif; p.rolloffFactor = roll; p.maxDistance = 4000; p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; return p }
   private monta() {
@@ -37,23 +47,23 @@ export class Suoni {
   clic() { if (this.acceso) this.nota(1300, this.c!.currentTime, .05, .05) }
   private colpo(fr: number, d: number, g: number, tipo: BiquadFilterType = 'bandpass') { const c = this.c!, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), a = c.createGain(); s.buffer = this.r1; f.type = tipo; f.frequency.value = fr; f.Q.value = .9; a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.0004, t + d); s.connect(f); f.connect(a); a.connect(this.m); s.start(t, Math.random() * 5, d + .02) }
   aggiorna(dt: number, G: Gioco, V: Vita) {
-    if (!this.acceso || !this.c || this.c.state !== 'running') return; const c = this.c, t = c.currentTime, p = G.cam.position, l = c.listener, y = -G.cam.rotation.y, no = U.uNotte.value
+    if (!this.acceso || !this.c || this.c.state !== 'running') return; const c = this.c, t = c.currentTime, p = G.cam.position, l = c.listener, y = -G.cam.rotation.y, no = U.uNotte.value; this.suona(dt, no)
     if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = Math.sin(y); l.forwardY.value = 0; l.forwardZ.value = -Math.cos(y); l.upY.value = 1 } else { (l as any).setPosition(p.x, p.y, p.z); (l as any).setOrientation(Math.sin(y), 0, -Math.cos(y), 0, 1, 0) }
     const set = (n: string, g: number) => this.amb[n].g.gain.setTargetAtTime(g, t, .5), alto = Math.max(0, p.y - V.M.suolo(p.x, p.z)), giu = Math.exp(-alto / 60)
     if ((this.tk -= dt) < 0) { this.tk = .25
-      const fo = V.folla(p.x, p.z); set('voci', Math.min(.55, Math.max(0, fo - .2) * .42) * (1 - .55 * no) * giu); set('citta', (.30 - .12 * no) * (.6 + .4 * giu)); set('vento', .02 + .10 * Math.min(1, alto / 150) + (p.y > 90 ? .035 : 0))
-      const colle = Math.max(0, Math.min(1, (p.z - 850) / 250)), parco = Math.max(colle, p.x < -350 && p.z > 800 ? 1 : 0); set('grilli', no * (.05 + .30 * parco) * Math.exp(-alto / 120))
+      const fo = V.folla(p.x, p.z); set('voci', Math.min(.13, Math.max(0, fo - .2) * .10) * (1 - .55 * no) * giu); set('citta', (.14 - .06 * no) * (.6 + .4 * giu)); set('vento', .02 + .10 * Math.min(1, alto / 150) + (p.y > 90 ? .035 : 0))
+      const colle = Math.max(0, Math.min(1, (p.z - 850) / 250)), parco = Math.max(colle, p.x < -350 && p.z > 800 ? 1 : 0); set('grilli', no * (.008 + .055 * parco) * Math.exp(-alto / 120))
       let m = 1e9, fx = 0, fz = 0; for (let i = 0; i < FIUME.length - 1; i++) { const [ax, az] = FIUME[i], [bx, bz] = FIUME[i + 1], ux = bx - ax, uz = bz - az, k = Math.max(0, Math.min(1, ((p.x - ax) * ux + (p.z - az) * uz) / (ux * ux + uz * uz))), x = ax + ux * k, z = az + uz * k, d = Math.hypot(p.x - x, p.z - z); if (d < m) { m = d; fx = x; fz = z } }
       let g = .16; for (const [x, z] of PESCAIE) { const d = Math.hypot(p.x - x, p.z - z); if (d < 260) { fx = x; fz = z; g = 1.5 } } const q = this.amb.fiume.p!; q.positionX.setTargetAtTime(fx, t, .3); q.positionZ.setTargetAtTime(fz, t, .3); set('fiume', g)
       let a = 1e9, w: any = null; for (const o of V.traffico) { const d = (o.x - p.x) ** 2 + (o.z - p.z) ** 2; if (d < a) { a = d; w = o } } if (w) { const s = this.amb.strada.p!; s.positionX.setTargetAtTime(w.x, t, .12); s.positionZ.setTargetAtTime(w.z, t, .12); s.positionY.value = w.y; set('strada', .25 + w.vel * .07) } else set('strada', 0)
       a = 1e9; w = null; for (const o of V.tramPos) { const d = (o.x - p.x) ** 2 + (o.z - p.z) ** 2; if (d < a) { a = d; w = o } } if (w) { const s = this.amb.tram.p!; s.positionX.setTargetAtTime(w.x, t, .1); s.positionZ.setTargetAtTime(w.z, t, .1); set('tram', .15 + w.v * .75) } else set('tram', 0) }
     const terra = !G.volo && !G.scena, v = Math.abs(G.vel), au = terra && G.modo === 'auto', bi = terra && G.modo === 'bici'
-    this.amb.gomme.g.gain.setTargetAtTime(bi ? Math.min(.13, v * .014) : au ? Math.min(.16, v * .009) : 0, t, .12); const M = this.motore, rp = 38 + (v % 6.5) * 7 + v * 2.2; M.o.frequency.setTargetAtTime(rp, t, .08); M.o2.frequency.setTargetAtTime(rp * .5, t, .08); M.f.frequency.setTargetAtTime(190 + v * 26, t, .1); M.g.gain.setTargetAtTime(au ? .075 + v * .002 : 0, t, .12)
+    this.amb.gomme.g.gain.setTargetAtTime(bi ? Math.min(.06, v * .007) : au ? Math.min(.16, v * .009) : 0, t, .12); const M = this.motore, rp = 38 + (v % 6.5) * 7 + v * 2.2; M.o.frequency.setTargetAtTime(rp, t, .08); M.o2.frequency.setTargetAtTime(rp * .5, t, .08); M.f.frequency.setTargetAtTime(190 + v * 26, t, .1); M.g.gain.setTargetAtTime(au ? .075 + v * .002 : 0, t, .12)
     // passi e ruota libera, in base alla strada percorsa
     const pa = G.modo === 'piedi' ? .74 : .42; if (terra && G.modo !== 'auto' && Math.abs(G.passi - this.pm) > pa * (G.modo === 'piedi' && v > 4 ? 1.35 : 1)) { this.pm = G.passi; if (G.modo === 'piedi') this.colpo(260 + Math.random() * 160, .09, .30 + v * .03, 'lowpass'), this.colpo(1700 + Math.random() * 600, .035, .05); else if (v > 1) this.colpo(5200, .012, .028, 'highpass') }
-    if ((this.tCampane -= dt) < 0) { this.tCampane = 70 + Math.random() * 80; const v_ = TORRI.map((T, i) => [Math.hypot(T[0] - p.x, T[1] - p.z), i]).sort((a, b) => a[0] - b[0]); this.campane(v_[Math.floor(Math.random() * 3)][1]) }
+    if ((this.tCampane -= dt) < 0) { this.tCampane = 150 + Math.random() * 120; const v_ = TORRI.map((T, i) => [Math.hypot(T[0] - p.x, T[1] - p.z), i]).sort((a, b) => a[0] - b[0]); this.campane(v_[Math.floor(Math.random() * 3)][1]) }
     // rondoni e passeri di giorno, assiolo sulle colline di notte
-    if ((this.tUccelli -= dt) < 0) { this.tUccelli = no < .5 ? .7 + Math.random() * 3 : 2.6 + Math.random() * 2; const a = Math.random() * 6.28, d = 14 + Math.random() * 40, q = this.pann(p.x + Math.cos(a) * d, p.y + 8 + Math.random() * 14, p.z + Math.sin(a) * d, 10, 1.1); q.connect(this.m); q.connect(this.eco)
+    if ((this.tUccelli -= dt) < 0) { this.tUccelli = no < .5 ? 4 + Math.random() * 9 : 2.6 + Math.random() * 2; const a = Math.random() * 6.28, d = 14 + Math.random() * 40, q = this.pann(p.x + Math.cos(a) * d, p.y + 8 + Math.random() * 14, p.z + Math.sin(a) * d, 10, 1.1); q.connect(this.m); q.connect(this.eco)
       if (no < .5) { if (Math.random() < .4) { const f = 5200 + Math.random() * 900; for (let i = 0; i < 12; i++) this.nota(f - i * 60, t + i * .035, .05, .035, 'sine', q, f - 700) } else { const n = 2 + Math.floor(Math.random() * 4), f = 3000 + Math.random() * 1500; for (let i = 0; i < n; i++) this.nota(f + Math.random() * 500, t + i * .13, .08, .06, 'sine', q, f * (Math.random() < .5 ? 1.35 : .75)) } } else if (p.z > 850) this.nota(1280, t, .32, .11, 'sine', q, 1240) }
   }
 }

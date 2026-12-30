@@ -3,6 +3,12 @@ import Lavoratore from './pacco.worker?worker'
 export type Pacco = { m: any; a: Record<string, any> }
 export const BASE = new URL('./d/', document.baseURI).href
 const attesa = new Map<number, [(p: Pacco) => void, (e: Error) => void]>()
+// le foto pesanti hanno una copia AVIF, grande la meta': si usa quella dove il browser la sa leggere
+const LEGGERE = new Set(['monumenti_a', 'monumenti_b', 'facciate_a', 'facciate_b', 'facciate_c', 'facciate_n_g', 'luce', 'orto', 'suolo_a', 'lontano'])
+const avif = createImageBitmap(new Blob([Uint8Array.from(atob('AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAAJgAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAAAgAAAAIAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBAAwAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAALm1kYXQSAAoIGAA2iAhoNCAyGBlHh4Yhh5555oAAAJBAyRxKPg3s1J4ZcA=='), c => c.charCodeAt(0))], { type: 'image/avif' })).then(b => { b.close(); return true }, () => false)
+const vero = async (n: string) => LEGGERE.has(n.slice(0, -5)) && await avif ? n.slice(0, -5) + '.avif' : n
+/** chiamata a ogni file arrivato: muove la percentuale della schermata d'apertura */
+export const arrivo = { conta: 0, dillo: () => {} }; const uno = <P>(p: P) => { arrivo.conta++; arrivo.dillo(); return p }
 let W: Worker[] | null = null, id = 0, giro = 0
 function squadra() {
   if (W) return W
@@ -15,14 +21,14 @@ function squadra() {
   return W
 }
 export function pacco(nome: string): Promise<Pacco> {
-  const w = squadra(); return new Promise((ok, no) => { attesa.set(++id, [ok, no]); w[giro++ % w.length].postMessage([id, BASE + nome]) })
+  const w = squadra(); return new Promise((ok, no) => { attesa.set(++id, [ok, no]); w[giro++ % w.length].postMessage([id, BASE + nome]) }).then(uno as any) as Promise<Pacco>
 }
 /** immagine a strisce verticali -> un blocco di pixel per livello, decodificata nel Worker (alfa intatto) */
-export function livelli(nome: string, h: number, l = 0): Promise<Uint8Array[]> {
-  const w = squadra(); return new Promise((ok, no) => { attesa.set(++id, [p => ok(p.a.l), no]); w[giro++ % w.length].postMessage([id, BASE + nome, h, l]) })
+export async function livelli(nome: string, h: number, l = 0): Promise<Uint8Array[]> {
+  const w = squadra(); nome = await vero(nome); return new Promise<Uint8Array[]>((ok, no) => { attesa.set(++id, [p => ok(p.a.l), no]); w[giro++ % w.length].postMessage([id, BASE + nome, h, l]) }).then(uno)
 }
 export async function immagine(nome: string, meta = false): Promise<ImageBitmap> {
-  const r = await fetch(BASE + nome); if (!r.ok) throw new Error(r.status + ' ' + nome)
-  const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); if (!meta) return b
+  const r = await fetch(BASE + await vero(nome)); if (!r.ok) throw new Error(r.status + ' ' + nome)
+  const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); uno(0); if (!meta) return b
   const p = await createImageBitmap(b, { resizeWidth: b.width >> 1, resizeHeight: b.height >> 1, resizeQuality: 'medium' }); b.close(); return p
 }

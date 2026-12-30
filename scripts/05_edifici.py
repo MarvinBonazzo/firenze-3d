@@ -12,25 +12,35 @@ from pacco import scrivi
 POP, PAL, BUG, OTT, MOD, CIECO, CHIESA = 0, 1, 2, 3, 4, 5, 6
 TETTO, PIANO, CORTE, GRONDA, RAME, VOLTA = 16, 17, 18, 19, 20, 22
 # edifici sostituiti da modelli fatti a mano
-A_MANO = {43768260, 166821303, 251650632, 43284457, 442508011, 72915036, 787789877, 21744598, 21744599, 21744600, 21744601}
+A_MANO = {43768260, 166821303, 251650632, 43284457, 442508011, 72915036, 787789877, 21744598, 21744599, 21744600, 21744601, 27590454}          # l'ultimo e' la Loggia del Mercato Nuovo
 SOLO_TETTO = set()   # non piu' usato: vedi TAGLI e SALTA
 _VUOTO = {1461712, 477279033}        # le facciate le fa il modello a mano, i tetti restano quelli del LiDAR
 BUGNATI = {1637338, 1461712, 2951949, 1379977, 4084508, 4084512, 307153259, 4103996, 306798517, 7021619}
 PALAZZI = {477279033, 7085758, 1583912, 6748304, 307174626, 4098975}
 
+# palazzi che hanno la loro facciata fotografata (scripts/facciate/palazzi.py): edificio -> facciata
+VERE = {7008948: "gilli", 112725476: "savoy", 454232387: "rinascente", 462375322: "giubbe_grigio", 6829160: "giubbe_giallo", 6829159: "giubbe_giallo"}
+FV = json.load(open(f"{CACHE}/palazzi.json")) if os.path.exists(f"{CACHE}/palazzi.json") else {}
 def _tagli():
     """Zone dove tetti e muri generati lasciano il posto ai modelli a mano (torri, cupole, ponte)."""
     q = lambda x, n, ang, l, p: Polygon([(x + math.cos(math.radians(ang)) * a * l / 2 - math.sin(math.radians(ang)) * b * p / 2, n + math.sin(math.radians(ang)) * a * l / 2 + math.cos(math.radians(ang)) * b * p / 2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
     c = lambda x, n, r: Point(x, n).buffer(r, 6)
     a, b = np.array([-194.4, -528.0]), np.array([-245.2, -632.0]); t = (b - a) / np.hypot(*(b - a)); m = np.array([t[1], -t[0]]); W = lambda s, d: tuple(a + t * s + m * d)
+    R = lambda s, d: (-198.2 - .01064 * s - d, -245.9 + s)
     return [Polygon([(8.4, -400.3), (.5, -444.7), (28.1, -455.4), (36.8, -405.8)]).buffer(2.1, join_style=2), q(-566, 184, -1, 6.5, 6.5), q(599.9, -563.9, -28.5, 6.9, 6.9), q(-644.2, -638.2, 26, 5.9, 5.9), q(-196, 214.2, 12, 4.5, 4.5),
             q(793.6, -1500, 39, 7.9, 7.9), q(160, -284.7, -17, 5.9, 5.9), c(123.1, -281, 3.1), c(-221.2, 202.2, 18.2), c(-191.4, 218.3, 7.9), c(-194.6, 174.8, 6.5), c(-599.1, -637.1, 9.1), c(832, -26.7, 9.6), c(564.9, -561, 6.0),
+            Polygon([R(0, -3), R(45.1, -3), R(45.1, -4), R(70.1, -4), R(70.1, -3), R(112.8, -3), R(112.8, .9), R(70.1, .9), R(70.1, 3.4), R(45.1, 3.4), R(45.1, .9), R(0, .9)]),          # fronte dell'arcone di Piazza della Repubblica
             Polygon([W(2, 15), W(100, 15), W(100, 0), W(107.5, 0), W(107.5, -15.5), W(2, -15.5)])]
 TAGLI = _tagli()
 # lati di edifici le cui facciate sono modellate a mano
 SALTA = [LineString(l) for l in ([(520.4, -468.1), (500.9, -505.0)], [(-560.0, 104.0), (-526.0, 103.7)], [(-641.0, -691.6), (-612.9, -705.9)], [(757.5, -1476.8), (743.9, -1493.4)], [(-394.2, -840.4), (-467.9, -889.0), (-539.1, -935.0)],
-         [(-52.2, -586.6), (-29.6, -513.4), (-11.2, -454.6)], [(2.0, -454.0), (-18.4, -522.3), (-38.8, -590.4)], [(-52.2, -586.6), (-38.8, -590.4)], [(-49.5, -599.6), (-36.0, -603.6)])]
-PORTICO = Polygon([(2.0, -454.0), (-38.8, -590.4), (-52.2, -586.6), (-11.2, -454.6)]).buffer(6.5)
+         [(-52.2, -586.6), (-29.6, -513.4), (-11.2, -454.6)], [(2.0, -454.0), (-18.4, -522.3), (-38.8, -590.4)], [(-52.2, -586.6), (-38.8, -590.4)], [(-65.7, -586.5), (-68.1, -594.0)], [(-68.1, -594.0), (-48.8, -599.8), (-37.2, -603.2), (-17.2, -609.1)], [(-210.6, -193.4), (-210.7, -187.8), (-211.0, -183.0)], [(-209.4, -245.6), (-209.3, -241.2), (-209.1, -234.6)],
+         [(400.9, 385.6), (370.4, 345.2), (362.4, 334.5), (356.5, 326.7)], [(318.7, 381.8), (355.0, 422.4)], [(368.22, 421.93), (397.31, 396.97)], [(-531.7, -52.7), (-579.7, -13.9)], [(-561.4, 76.3), (-558.3, 87.6), (-558.0, 99.5)], [(-568.0, 43.7), (-561.4, 76.3)],
+         [(156.2, -280.7), (155.9, -287.3), (150.5, -319.5)], [(150.5, -319.5), (169.6, -322.1), (218.3, -322.0)], [(218.3, -322.0), (219.2, -285.9)], [(219.2, -285.9), (177.4, -282.2), (163.9, -281.0), (156.2, -280.7)])]          # l'ultima riga e' il Bargello
+# muri che cominciano sopra un loggiato fatto a mano: linea, altezza da terra
+ALZATI = [(LineString([(-198.2, -246.0), (-197.4, -327.7)]), 9.6), (LineString([(-199.4, -133.1), (-199.5, -114.9)]), 8.0)]
+PORTICO = Polygon([(2.0, -454.0), (-38.8, -590.4), (-52.2, -586.6), (-11.2, -454.6)]).buffer(6.5).union(Polygon([(-52.2, -586.6), (-38.8, -590.4), (-41.0, -602.0), (-55.0, -598.0)]).buffer(.6))
+for _l in ([(400.9, 385.6), (370.4, 345.2), (356.5, 326.7)], [(307.5, 369.3), (355.0, 422.4)], [(368.22, 421.93), (397.31, 396.97)], [(-531.7, -52.7), (-579.7, -13.9)]): PORTICO = PORTICO.union(LineString(_l).buffer(8.5))
 _ST, _TT = STRtree(SALTA), STRtree([p.boundary for p in TAGLI])
 def saltato(p, q):
     m = Point((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
@@ -242,7 +252,9 @@ def costruisci(isolati, ter, mesh_di, vicino, passaggi=None, negozi=None, extra=
                 nb = int(round(Lt / pas)); nb = 0 if Lt < 1.5 else max(1, min(nb, 250)); bw = Lt / max(nb, 1)
                 if corte and not grande and k not in (CIECO,): pass
                 sm = seme(i) & 255; col = seme(i, 2) & 255; mask = 0; porta = 255; fl = (1 if corte else 0)
-                strada = not corte and k not in (CIECO, CHIESA) and nb
+                vf = FV.get(VERE.get(i)) if vicino and not corte and H > 9 and Lt > 2.2 else None
+                if vf: k = PAL; nb = max(1, int(round(Lt / vf["passo"]))); bw = Lt / nb; nf = 6; h0 = min(8.4, H * .19); hp = min((H - .12 - h0) / 5, 6.3); fl |= (vf["i"] + 1) << 1
+                strada = not corte and k not in (CIECO, CHIESA) and nb and not vf
                 if strada:
                     porta = seme(i, 7) % nb
                     if ntree is not None and Lt > 2.5:
@@ -259,7 +271,7 @@ def costruisci(isolati, ter, mesh_di, vicino, passaggi=None, negozi=None, extra=
                                 ba = (ba + 1) % nb
                             mask |= 1 << (ba % 16)
                             if ba == porta: porta = 255
-                            extra["negozi"].append((round(a0[0] + (b0[0] - a0[0]) * (ba + .5) / nb, 2), round(a0[1] + (b0[1] - a0[1]) * (ba + .5) / nb, 2), round(g0, 2), round(nx, 3), round(nn, 3), round(bw, 2), round(h0, 2), nome, tipo, k))
+                            if i not in (1593627, 4101359, 483096018): extra["negozi"].append((round(a0[0] + (b0[0] - a0[0]) * (ba + .5) / nb, 2), round(a0[1] + (b0[1] - a0[1]) * (ba + .5) / nb, 2), round(g0, 2), round(nx, 3), round(nn, 3), round(bw, 2), round(h0, 2), nome, tipo, k))
                     if centro and k != MOD:           # botteghe senza nome lungo le strade del centro
                         for ba in range(min(nb, 16)):
                             if not mask >> ba & 1 and ba != porta and rnd(i, 100 + ba) < .16: mask |= 1 << ba; fl |= 0
@@ -271,7 +283,7 @@ def costruisci(isolati, ter, mesh_di, vicino, passaggi=None, negozi=None, extra=
                     a, b = bordi[an[j]]; f, za, zb = info[an[j]]; l = nor[j][2]
                     if l < .02: continue
                     n = np.array([nor[j][0], nor[j][1], 0]); ga, gb = ter(np.array([a[0], b[0]]) + n[0] * .8, np.array([a[1], b[1]]) + n[1] * .8)
-                    pezzi = [(0., l, None)]
+                    pezzi = [(0., l, next((h_ for L_, h_ in ALZATI if vicino and max(L_.distance(Point(a)), L_.distance(Point(b))) < .6), None))]
                     if ptree is not None:
                         ls = LineString([a, b])
                         for q in ptree.query(ls, predicate="intersects"):
@@ -299,7 +311,7 @@ def costruisci(isolati, ter, mesh_di, vicino, passaggi=None, negozi=None, extra=
                     if vicino and H > 3 and l > .25 and (not corte or grande) and k != MOD and k != CHIESA and i not in A_MANO:
                         a_, b_, _ = F[f][2]; sp = {PAL: 1.05, BUG: 1.2, POP: .75, OTT: .7}.get(k, .4) * (.85 + rnd(i, 8) * .35)
                         if i == 477279033: sp = 1.2
-                        if i == 1461712 or len(_TT.query(Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), predicate='dwithin', distance=.12)): sp = 0
+                        if i in (1461712, 1461750) or len(_TT.query(Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), predicate='dwithin', distance=.12)): sp = 0
                         if sp == 0: continue
                         sl = -(a_ * n[0] + b_ * n[1]); sl = min(max(sl, .05), .45); ma, mb = mit[j], mit[(j + 1) % N]
                         oa = (a[0] + ma[0] * sp, a[1] + ma[1] * sp, za - sl * sp + .05); ob = (b[0] + mb[0] * sp, b[1] + mb[1] * sp, zb - sl * sp + .05)
@@ -334,6 +346,7 @@ def sottopassi():
     P = []
     for w in osm("strade_vicine"):
         t = w["tags"]
+        if w["id"] == 772990980: continue          # i portici di Piazza della Repubblica sono modellati a mano
         if t.get("tunnel") == "building_passage" or (t.get("tunnel") == "yes" and t["highway"] == "pedestrian" and "name" in t) or t.get("covered") in ("yes", "arcade", "colonnade") and t.get("tunnel") != "yes" and t.get("layer", "0") >= "0":
             if t.get("indoor") == "yes": continue
             x, n = da_lonlat([p["lon"] for p in w["geometry"]], [p["lat"] for p in w["geometry"]]); l = LineString(np.c_[x, n])

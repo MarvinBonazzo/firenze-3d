@@ -35,3 +35,6 @@ def mosaico(tipo, x0, x1, n0, n1, passo=1.0):
     return A
 def salva_cache(nome, **k): np.savez(f"{CACHE}/{nome}.npz", **k)
 def cache(nome): return np.load(f"{CACHE}/{nome}.npz", allow_pickle=True)
+
+# piazza Santa Maria Novella: aiuole, muretti e avelli sono fatti a mano, il terreno sotto resta lastricato
+PIAZZA_SMN = [(-575, 5), (-568, 43), (-560, 101), (-530, 107), (-530, 176), (-485, 176), (-474, 30), (-486, 2), (-528, -57), (-578, -14)]

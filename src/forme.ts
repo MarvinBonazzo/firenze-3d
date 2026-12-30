@@ -44,7 +44,7 @@ export class Forma {
 }
 
 // ------------------------------------------------ arredi
-const LEG = 0x6b4a2e, VERDE = 0x23382c, FER = 0x3a3d3f
+const LEG = 0x6b4a2e, VERDE = 0x1e2725, FER = 0x3a3d3f
 export const panchina = () => { const f = new Forma(); for (const x of [-.75, .75]) f.scatola(x, .22, 0, .12, .44, .42, 0x8d8a82).scatola(x, .62, -.2, .07, .5, .06, FER, 3); for (const z of [-.14, 0, .14]) f.scatola(0, .46, z, 1.9, .045, .11, LEG); for (const y of [.64, .8]) f.scatola(0, y, -.23, 1.9, .1, .035, LEG); return f }
 export function bici(f = new Forma(), ruote = 0) {                       // avanti = +z
   const R = .34, t = f.parte; f.parte = ruote ? 10 : t; f.ruota(0, R, -.52, R - .02, .022, 0x1c1c1c, 'x', false); f.parte = ruote ? 11 : t; f.ruota(0, R, .54, R - .02, .022, 0x1c1c1c, 'x', false); f.parte = t
@@ -53,6 +53,33 @@ export function bici(f = new Forma(), ruote = 0) {                       // avan
   for (const x of [-.04, .04]) f.tubo([x, .72, .41], [x, R, .54], .011, .011, 5, FER, 3)
   f.tubo([-.27, 1.0, .24], [0, .97, .33], .012, .012, 5, FER, 3).tubo([.27, 1.0, .24], [0, .97, .33], .012, .012, 5, FER, 3).scatola(0, .95, -.22, .15, .05, .26, 0x3b2a20).scatola(0, .82, .52, .3, .2, .24, 0x8a6a45).tubo([0, .3, -.06], [.09, .16, -.02], .01, .01, 4, FER, 3)
   f.parte = 0; f.scatola(0, .68, .46, .07, .07, .06, 0xfff0d0, 7).scatola(0, .62, -.72, .06, .05, .03, 0xc03020, 6); return f
+}
+/** Manubrio visto da chi pedala: origine sull'attacco, avanti = +z. Braccia sottili come lo stickman. */
+export function manubrio() {
+  const f = new Forma(), CR = 0xc9ccd0, CU = 0x6e4426, VIM = 0xa9824f, VIM2 = 0x8d6a3e, NE = 0x17181b
+  const curva = (P: number[][], r: number, c: number, m: Mat, k = 9) => { for (let i = 0; i < P.length - 1; i++) f.arto(P[i], P[i + 1], r, r, c, m, k) }
+  f.tubo([0, -.34, .10], [0, .0, 0], .017, .017, 12, 0xffffff, 1).tubo([0, -.05, .012], [0, .012, 0], .021, .021, 14, CR, 3).tubo([0, .012, -.002], [0, .03, .03], .014, .014, 10, CR, 3)
+  for (const s of [-1, 1]) {
+    curva([[0, .034, .036], [s * .07, .036, .040], [s * .14, .052, .030], [s * .20, .066, -.004], [s * .245, .068, -.055], [s * .268, .064, -.115]], .0112, CR, 3)
+    f.arto([s * .262, .065, -.098], [s * .292, .058, -.212], .0165, .0175, CU, 0, 12); f.tubo([s * .2915, .058, -.211], [s * .2935, .0575, -.219], .0195, .0195, 12, 0x3a2414)
+    for (let i = 0; i < 5; i++) { const t = .14 + i * .17; f.tubo([s * (.262 + .030 * t), .065 - .007 * t, -.098 - .114 * t], [s * (.262 + .030 * (t + .02)), .065 - .007 * t, -.098 - .114 * (t + .02)], .0182, .0182, 12, 0x54331b) }
+    curva([[s * .222, .058, -.012], [s * .262, .044, -.052], [s * .286, .036, -.118], [s * .300, .034, -.168]], .0052, CR, 3, 7); f.scatola(s * .222, .062, -.014, .022, .020, .030, 0x2b2d30, 3)                            // leva del freno
+    curva([[s * .214, .058, .010], [s * .17, .075, .085], [s * .08, .045, .128], [s * .02, -.06, .10]], .0030, 0x1b1c1e, 0, 6)                                                                                       // filo del freno
+    f.arto([s * .279, .078, -.150], [s * .272, .066, -.128], .021, .017, NE, 0, 12); f.arto([s * .281, .076, -.158], [s * .245, .02, -.42], .0175, .019, NE, 0, 12); f.arto([s * .245, .02, -.42], [s * .20, .10, -.80], .019, .024, NE, 0, 12)     // mano e braccio
+    f.arto([s * .292, .072, -.128], [s * .287, .044, -.118], .0085, .0075, NE, 0, 8); f.arto([s * .262, .080, -.128], [s * .250, .052, -.106], .0085, .0075, NE, 0, 8)
+  }
+  f.tornio(-.135, .066, .026, [[.030, -.008], [.033, .0], [.031, .013], [.023, .023], [.010, .028], [.001, .029]], 20, 0xd8b257, 3).tornio(-.135, .092, .026, [[.005, 0], [.005, .006], [.001, .009]], 8, CR, 3).tubo([-.105, .066, .020], [-.078, .062, .006], .004, .006, 7, 0x2b2d30, 3)    // campanello
+  // cestino di vimini
+  const X = .165, Y0 = -.17, Y1 = .035, Z0 = .115, Z1 = .345, st = .84
+  for (let j = 0; j <= 7; j++) { const t = j / 7, k = st + (1 - st) * t, y = Y0 + (Y1 - Y0) * t, x = X * k, a = (Z0 + Z1) / 2 - (Z1 - Z0) / 2 * k, b = (Z0 + Z1) / 2 + (Z1 - Z0) / 2 * k, r = j === 7 ? .0095 : .0062, c = j === 7 ? VIM2 : j & 1 ? VIM : 0x9c7645; f.arto([-x, y, a], [x, y, a], r, r, c, 0, 7); f.arto([-x, y, b], [x, y, b], r, r, c, 0, 7); f.arto([-x, y, a], [-x, y, b], r, r, c, 0, 7); f.arto([x, y, a], [x, y, b], r, r, c, 0, 7) }
+  const cz = (Z0 + Z1) / 2, dz = (Z1 - Z0) / 2; for (let i = 0; i <= 8; i++) { const x = -X + 2 * X * i / 8; for (const s of [-1, 1]) f.tubo([x * st, Y0, cz + s * dz * st], [x, Y1, cz + s * dz], .0042, .0042, 5, VIM2) } for (let i = 1; i < 6; i++) { const z = -dz + 2 * dz * i / 6; for (const s of [-1, 1]) f.tubo([s * X * st, Y0, cz + z * st], [s * X, Y1, cz + z], .0042, .0042, 5, VIM2) }
+  f.scatola(0, Y0 + .002, cz, X * 2 * st, .008, dz * 2 * st, 0x7d5c34); f.tornio(.05, Y0 + .01, cz + .01, [[.001, 0], [.052, .012], [.060, .055], [.040, .10], [.001, .112]], 14, 0xc8562c).tornio(-.055, Y0 + .01, cz - .02, [[.001, 0], [.048, .010], [.054, .048], [.036, .088], [.001, .098]], 14, 0xd9a441)                 // due arance e un pane
+  f.tubo([-.09, Y0 + .02, cz + .06], [-.02, Y1 + .12, cz + .02], .026, .022, 12, 0xc9975a); f.tornio(-.018, Y1 + .118, cz + .02, [[.022, 0], [.014, .02], [.001, .026]], 12, 0xb98246)
+  f.su(0, -.06, .105, Math.PI / 2, 0, 0); f.tornio(0, 0, 0, [[.001, -.04], [.028, -.03], [.040, .0], [.042, .012]], 16, CR, 3); f.giu()
+  // parafango e ruota davanti
+  const R = .35, yr = -.72, zr = .245; for (let i = 0; i < 13; i++) { const a = -.55 + i * .16, b = a + .16; f.tubo([0, yr + Math.cos(a) * R, zr + Math.sin(a) * R], [0, yr + Math.cos(b) * R, zr + Math.sin(b) * R], .024, .024, 8, 0xffffff, 1) }
+  f.ruota(0, yr, zr, .325, .020, 0x1c1c1c, 'x', false); for (const x of [-.05, .05]) f.tubo([x * .6, -.34, .10], [x, yr, zr], .010, .008, 7, CR, 3)
+  return f
 }
 export function motorino() {
   const f = new Forma(); f.ruota(0, .24, -.58, .24, .11, 0x1a1a1a, 'x').ruota(0, .24, .62, .24, .11, 0x1a1a1a, 'x')
@@ -105,6 +132,12 @@ export function lampione(k: number) {
   const lant = (y: number, x = 0, s = 1) => { f.tornio(x, y, 0, [[.001, 0], [.1 * s, 0], [.11 * s, .03]], 6, VERDE, 3).tornio(x, y + .03, 0, [[.1 * s, 0], [.19 * s, .42 * s]], 6, 0xffe2b0, 5).tornio(x, y + .03 + .42 * s, 0, [[.22 * s, 0], [.12 * s, .14 * s], [.05 * s, .2 * s], [.03 * s, .28 * s], [.001, .32 * s]], 6, VERDE, 3); for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * Math.PI; f.tubo([x + Math.cos(a) * .1 * s, y + .03, Math.sin(a) * .1 * s], [x + Math.cos(a) * .195 * s, y + .45 * s, Math.sin(a) * .195 * s], .008, .008, 3, VERDE, 3) } }
   if (k === 0) { f.tornio(0, 0, 0, [[.001, 0], [.2, 0], [.2, .1], [.14, .2], [.13, .75], [.16, .8], [.075, .95], [.06, 1.1], [.05, 3.4], [.08, 3.45], [.05, 3.55], [.045, 3.95], [.1, 4.0], [.04, 4.04]], 10, VERDE, 3); f.tubo([-.28, 3.5, 0], [.28, 3.5, 0], .018, .018, 5, VERDE, 3); lant(4.04, 0, 1.15) }
   else if (k === 1) { f.tubo([-.62, -.1, 0], [0, .02, 0], .022, .018, 5, VERDE, 3).tubo([-.62, -.55, 0], [-.18, -.08, 0], .014, .012, 4, VERDE, 3).scatola(-.64, -.3, 0, .05, .7, .16, VERDE, 3).tubo([0, .02, 0], [0, -.08, 0], .012, .012, 4, VERDE, 3); lant(-.62, 0, .95) }
+  else if (k === 3) {          // candelabro in ghisa a cinque globi, come in Piazza della Repubblica
+    f.tornio(0, 0, 0, [[.001, 0], [.42, 0], [.42, .12], [.32, .2], [.3, .5], [.2, .62], [.17, .95], [.22, 1.02], [.12, 1.15], [.085, 1.9], [.11, 1.96], [.075, 2.05], [.06, 3.45], [.13, 3.52], [.07, 3.62], [.05, 4.45], [.1, 4.5], [.001, 4.52]], 12, VERDE, 3)
+    const globo = (x: number, y: number, z: number, r: number) => f.tornio(x, y, z, [[.001, 0], [r * .5, .01], [r * .87, r * .5], [r, r], [r * .87, r * 1.5], [r * .5, r * 1.87], [.001, r * 2]], 12, 0xfff0d8, 5)
+    for (let i = 0; i < 4; i++) { const a = i / 4 * 2 * Math.PI + .785, c = Math.cos(a), s = Math.sin(a); f.tubo([0, 3.5, 0], [c * .38, 3.4, s * .38], .032, .026, 6, VERDE, 3).tubo([c * .38, 3.4, s * .38], [c * .68, 3.68, s * .68], .026, .022, 6, VERDE, 3).tornio(c * .68, 3.68, s * .68, [[.001, 0], [.09, 0], [.11, .06], [.001, .07]], 8, VERDE, 3); globo(c * .68, 3.74, s * .68, .19) }
+    globo(0, 4.51, 0, .23)
+  }
   else { f.tornio(0, 0, 0, [[.001, 0], [.16, 0], [.15, .5], [.09, .6], [.055, 8.3], [.001, 8.35]], 8, 0x4a4f4c, 3); f.tubo([0, 8.1, 0], [1.3, 8.5, 0], .035, .03, 6, 0x4a4f4c, 3).scatola(1.45, 8.5, 0, .62, .1, .26, 0x4a4f4c, 3).scatola(1.45, 8.44, 0, .5, .03, .2, 0xffe6c0, 5) }
   return f
 }

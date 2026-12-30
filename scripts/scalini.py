@@ -1,9 +1,27 @@
 """Terreno come viene disegnato: vicino ai muri la rampa di traverso, larga tre o quattro metri nel rilievo a maglie di un metro, diventa uno scalino"""
-import numpy as np
+import pickle, numpy as np
 from scipy import ndimage as ndi
-from comune import cache, CACHE, VW, VH
+from comune import cache, CACHE, VW, VH, VX0, VN1
+def spallette(t, acqua):
+    """parapetti dell'Arno: muri sottili con la strada da una parte e il salto dall'altra. Da' indice, poligono"""
+    from shapely.geometry import Polygon
+    pix = lambda A, V: A[np.clip((VN1 - V[:, 1]).astype(int), 0, VH - 1), np.clip((V[:, 0] - VX0).astype(int), 0, VW - 1)]; dac = ndi.distance_transform_edt(~acqua.astype(bool)); mn = ndi.minimum_filter(t, 9); R = {}
+    for q, (L, top, bot, tipo, fori) in enumerate(pickle.load(open(f"{CACHE}/muri.pkl", "rb"))["muri"]):
+        L = np.asarray(L, float); c = L.mean(0)
+        if len(L) < 4 or not (VX0 + 9 < c[0] < VX0 + VW - 9 and VN1 - VH + 9 < c[1] < VN1 - 9): continue
+        P = Polygon(L)
+        if P.length > 12 and 2 * P.area / P.length < 1.6 and pix(dac, L).min() < 30 and np.median(np.asarray(top, float) - pix(mn, L)) > 3: R[q] = P
+    return R, dac
 def terreno_netto():
-    t = cache("terreno")["dtm"].astype(np.float32).copy(); mur = np.load(f"{CACHE}/suolo_tmp.npz")["murm"].reshape(VH, 2, VW, 2).any((1, 3)); vic = ndi.binary_dilation(mur, iterations=3)
+    c = cache("terreno"); t = c["dtm"].astype(np.float32).copy(); mur = np.load(f"{CACHE}/suolo_tmp.npz")["murm"].reshape(VH, 2, VW, 2).any((1, 3)); vic = ndi.binary_dilation(mur, iterations=3)
     sel = vic & (ndi.maximum_filter(t, 5) - ndi.minimum_filter(t, 5) > .8)
     for _ in range(3): a, b = ndi.minimum_filter(t, 3), ndi.maximum_filter(t, 3); t = np.where(sel, np.where(t < (a + b) / 2, a, b), t)
-    return t, sel
+    # lungarni: la strada resta piana fino al parapetto, il salto sta tutto sotto il muro
+    from rasterio import features; from rasterio.transform import from_origin
+    S, dac = spallette(t, c["acqua"]); tr = from_origin(VX0, VN1, 1, 1); m = features.rasterize([(P.buffer(.22), 1) for P in S.values()], (VH, VW), transform=tr).astype(bool)          # solo le celle davvero sotto il muro: ne basta una fila
+    d, (i, j) = ndi.distance_transform_edt(~m, return_indices=True); str_ = ndi.percentile_filter(t, 85, 9); terra = (d > 0) & (d <= 4.5) & (dac > dac[i, j] + .3) & (str_ - t > .05) & (str_ - t < 9); r_, c_ = np.nonzero((d > 0) & (d <= 4.5) & (str_ - t > .05) & (str_ - t < 9)); w_ = np.c_[i[r_, c_], j[r_, c_]]; u_ = np.c_[r_, c_] - w_; u_ = u_ / np.hypot(*u_.T)[:, None]          # il lato della strada e' quello che, cinque metri piu' in la', e' piu' alto
+    q_ = lambda k: t[np.clip(np.round(w_[:, 0] + u_[:, 0] * k).astype(int), 0, VH - 1), np.clip(np.round(w_[:, 1] + u_[:, 1] * k).astype(int), 0, VW - 1)]; alto = np.maximum(q_(5), q_(6.5)) > np.maximum(q_(-5), q_(-6.5)) + 1.5; terra[r_[alto], c_[alto]] = True
+    # le celle coperte solo dal margine del muro, dalla parte della strada, seguono la strada: altrimenti nelle svolte resta una buca accanto al parapetto
+    dentro_ = features.rasterize([(P, 1) for P in S.values()], (VH, VW), transform=tr).astype(bool); orlo = m & ~dentro_ & (str_ - t > .05) & (str_ - t < 9); k_ = ndi.convolve(terra.astype(np.int16), np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]], np.int16)); orlo &= k_ >= 1; terra |= orlo
+    t = np.where(terra, str_, t).astype(np.float32)
+    return t, sel | terra

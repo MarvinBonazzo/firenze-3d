@@ -67,6 +67,8 @@ O = ombra(H, dx, dy, tg, 130); log("ombre")
 rel = np.clip(O - g, 0, 100)
 A = cielo(H, g, 16); A = ndi.gaussian_filter(A, .8); log("cielo", A.min(), A.max())
 L = np.load(f"{CACHE}/lampioni.npy").astype(np.float64); He = np.where(edi, H, 0).astype(np.float32)
+_lu = pickle.load(open(f"{CACHE}/collisioni_extra.pkl", "rb")).get("lumi") or []          # lampade appese sotto i loggiati
+if _lu: L = np.r_[L, np.array([(q[0], q[1], q[2], 1, 0) for q in _lu], np.float64)]
 g2 = np.maximum(g, DK); P = lampade(L, He, g2, VW, VH, VX0, VN1); P = ndi.gaussian_filter(P, .8)
 if os.path.exists(f"{CACHE}/negozi.json"):            # vetrine e dehors: chiazze di luce davanti ai negozi
     N = np.array([(q[0] + q[3] * 2.2, q[1] + q[4] * 2.2, q[2] - 1.2, 3) for q in json.load(open(f"{CACHE}/negozi.json"))], np.float64); V = lampade(N, He, g2, VW, VH, VX0, VN1); V = ndi.gaussian_filter(V, 1.2)
