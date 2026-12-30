@@ -26,7 +26,7 @@ export class Resa {
     this.w = W; this.h = H; this.R.setPixelRatio(1); this.R.setSize(W, H, false); this.rt = this.bers(W, H, q.msaa)
     const o = { minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false }; this.b1 = new T.WebGLRenderTarget(W >> 2, H >> 2, o); this.b2 = new T.WebGLRenderTarget(W >> 2, H >> 2, o)
     this.rif = q.rifl ? this.bers(Math.max(2, Math.round(W * q.rifl)), Math.max(2, Math.round(H * q.rifl)), 0) : null
-    if (q.ombre && !this.omb) { this.omb = new T.WebGLRenderTarget(2048, 2048, { minFilter: T.NearestFilter, magFilter: T.NearestFilter }); const d = new T.DepthTexture(2048, 2048, T.UnsignedIntType); d.compareFunction = this.rev ? T.GreaterEqualCompare : T.LessEqualCompare; d.minFilter = d.magFilter = T.LinearFilter; this.omb.depthTexture = d; U.tOmb.value = d }
+    if (q.ombre && !this.omb) { this.omb = new T.WebGLRenderTarget(2048, 2048, { minFilter: T.NearestFilter, magFilter: T.NearestFilter }); const d = new T.DepthTexture(2048, 2048, T.UnsignedIntType); d.compareFunction = this.rev ? T.GreaterEqualCompare : T.LessEqualCompare; d.minFilter = d.magFilter = T.LinearFilter; this.omb.depthTexture = d; this.R.setRenderTarget(this.omb); this.R.clear(); U.tOmb.value = d }   // va creata subito: partendo di notte nessuno la disegna
     if (!U.tOmb.value) { const d = new T.DepthTexture(2, 2, T.UnsignedIntType); d.compareFunction = T.LessEqualCompare; const r = new T.WebGLRenderTarget(2, 2); r.depthTexture = d; this.R.setRenderTarget(r); this.R.clear(); U.tOmb.value = d }
     if (!q.ombre) U.uOmbR.value = 0
   }

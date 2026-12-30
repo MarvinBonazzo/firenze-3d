@@ -405,7 +405,7 @@ def grazie(): return ponte("grazie", (257.3, -700.5), (215.6, -834.5), 18.0, 5, 
 @monumento
 def vespucci(): return ponte("vespucci", (-1008.0, -92.5), (-1095.2, -231.0), 19.0, 3, 3.2, MARMO, .8, (130, 14), piano=50, forma="piatto", zacqua=36.82 if False else 41.6)[0]
 @monumento
-def sanniccolo(): return ponte("sanniccolo", (1243.6, -805.0), (1230.0, -900.0), 22.5, 1, 6.5, MARMO, .9, (120, 14), piano=50, forma="piatto", zacqua=45.8)[0]
+def sanniccolo(): return ponte("sanniccolo", (1240.5, -827.5), (1222.4, -958.6), 21.4, 1, 22.4, MARMO, .9, (120, 14), piano=50, forma="piatto", zacqua=45.8)[0]
 @monumento
 def pontevecchio():
     a, b = np.array([-194.4, -528.0]), np.array([-245.2, -632.0]); L = lung(a, b); t = (b - a) / L; nr = np.array([t[1], -t[0]])    # nr guarda a ovest (valle)

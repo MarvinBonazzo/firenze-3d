@@ -19,6 +19,14 @@ ras = lambda P, t=False: features.rasterize([(Polygon(p).buffer(0), 1) for p in 
 lib = [q[2] if len(q) == 3 and isinstance(q[1], str) else q for q in X['libero']]; b = ras(X['blocco']); c[b] = 1; m = ras(lib); c[m & (c == 1) & ~ras([q for q in X['blocco']])] = 0
 for q in X['libero']:
     if len(q) == 3 and isinstance(q[1], str): c[ras([q[2]])] = 0
+# carreggiate sui ponti: le correzioni qui sopra le avevano cancellate
+from shapely.geometry import LineString; from scipy import ndimage as ndi
+G = json.load(open(f'{CACHE}/grafo.json')); nd = np.array(G['nodi']); PZ = ndi.binary_dilation(np.load(f'{CACHE}/alti.npz')['h'] > 0, iterations=22); PZ2 = np.kron(PZ, np.ones((2, 2), bool)); L_ = []
+for v in G['vie']:
+    if not v[3] or v[1] < 2: continue
+    P = nd[v[7]]; i, j = np.clip((VN1 - P[:, 1]).astype(int), 0, PZ.shape[0] - 1), np.clip((P[:, 0] - VX0).astype(int), 0, PZ.shape[1] - 1)
+    if PZ[i, j].any(): L_.append(LineString(P).buffer(3.6, cap_style=2))
+r_ = features.rasterize([(p, 1) for p in L_], (H2, W2), transform=from_origin(VX0, VN1, .5, .5)).astype(bool); q_ = r_ & PZ2 & (c == 0); c[q_] = 3; print('carreggiata ripristinata sui ponti:', int(q_.sum() / 4), 'm2')
 h, w = c.shape; c = c.reshape(h, w // 4, 4); q = c[..., 0] | c[..., 1] << 2 | c[..., 2] << 4 | c[..., 3] << 6
 scrivi(f'{PUB}/collisioni.fz', {'c': q.astype(np.uint8)}, {'w': w, 'h': h})
 # superfici calpestabili sopra il terreno (ponti, pedane), ritagliate in riquadri

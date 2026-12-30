@@ -100,5 +100,5 @@ export class Interfaccia {
     if ((this.tk -= dt) < 0) { this.tk = .07; const m = this.e.bd.firstElementChild as HTMLCanvasElement; if (!this.foto && m.offsetParent) this.disegnaMappa(m, this.G.x, this.G.z, this.G.volo ? .45 : .95, this.G.volo ? this.G.yaw : this.G.yaw, false); if (this.G.tour) (this.e.tour.lastElementChild as HTMLElement).style.width = this.G.progresso() * 100 + '%' }
     if ((this.tn -= dt) < 0) { this.tn = .6; const v = this.G.via(); if (v !== this.via) { this.via = v; (this.r.querySelector('.as b') as HTMLElement).textContent = v || t('titolo') } }
   }
-  buio(f: () => void) { const b = this.e.buio; b.classList.add('su'); setTimeout(() => { f(); this.stato(); setTimeout(() => b.classList.remove('su'), 120) }, 360) }
+  buio(f: () => void) { const b = this.e.buio; this.e.scheda.hidden = true; b.classList.add('su'); setTimeout(() => { f(); this.stato(); setTimeout(() => b.classList.remove('su'), 120) }, 360) }
 }

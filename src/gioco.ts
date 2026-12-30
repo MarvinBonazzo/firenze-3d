@@ -20,7 +20,7 @@ const TAPPE: Tappa[] = [{ x: -56, z: 0, k: 'duomo' }, { x: -53, z: 100, k: 'calz
 export class Gioco {
   modo: Modo = 'bici'; vista: 'terza' | 'prima' = 'terza'; x = -62; z = -14; y = 50; yaw = Math.PI; pitch = -.12; rotta = Math.PI; vel = 0; volo = 0; hv = 0; passi = 0; sterzo = 0; fov = 62; zoom = 1; fermo = false
   tasti = new Set<string>(); leva = { x: 0, y: 0 }; tour: { s: number; L: number; v: number; dy: number; dp: number; fine: number } | null = null; scena: { t: number; f: (t: number) => Posa; T: number; poi: () => void } | null = null
-  private P: number[][] = []; private S: number[] = []; private vmax: number[] = []; private sg: [number, number, T.Vector3][] = []; tappe: { s: number; k: string }[] = []; private mira = 0; private ultima = 0; private dc = 5; private mix: { da: Posa; t: number; T: number } | null = null; private posa: Posa = { p: new T.Vector3(), yaw: 0, pitch: 0, fov: 60 }
+  private P: number[][] = []; private S: number[] = []; private vmax: number[] = []; private sg: [number, number, T.Vector3][] = []; tappe: { s: number; k: string }[] = []; private mira = 0; private torna = false; private ultima = 0; private dc = 5; private mix: { da: Posa; t: number; T: number } | null = null; private posa: Posa = { p: new T.Vector3(), yaw: 0, pitch: 0, fov: 60 }
   evento: (n: string, d?: any) => void = () => {}
   constructor(public M: Mondo, public V: Vita, public cam: T.PerspectiveCamera) { V.extra = (vesti, faro) => this.avatar(vesti, faro) }
   // ------------------------------------------------ dove si puo' stare
@@ -47,7 +47,7 @@ export class Gioco {
   ferma() { if (this.tour) { this.tour = null; this.evento('tour', false) } this.scena = null }
   guida() { if (!this.tour) return; this.stacca(.8); this.ferma(); this.vel = 4; this.vista = 'terza' }
   cambia(modo: Modo, dolce = true) {
-    if (dolce) this.stacca(.7); this.ferma(); this.volo = 0; const prima = this.modo
+    if (dolce) this.stacca(.7); this.ferma(); this.volo = 0; const prima = this.modo; if (this.torna) { this.torna = false; this.vista = 'terza' }
     if (modo === 'auto') { const s = this.strada(this.x, this.z); if (!s) return false; this.x = s.x; this.z = s.z; this.rotta = s.r; this.yaw = s.r; if (s.d > 14) { this.mix = null; this.evento('lontano', this.via(s.x, s.z)) } }
     else if (!this.libero(this.x, this.z, modo)) { const q = this.V.suolo.vicina(this.x, this.z, (_, x, z) => this.libero(x, z, modo)); if (!q) return false; this.x = q[0]; this.z = q[1] }
     this.modo = modo; this.vel = 0; this.y = this.M.quota(this.x, this.z); if (prima !== modo) this.rotta = modo === 'auto' ? this.rotta : this.yaw; if (modo !== 'piedi' && !this.libero(this.x, this.z)) for (let i = 1; i < 16; i++) { const r = this.rotta + (i & 1 ? 1 : -1) * (i + 1 >> 1) * Math.PI / 8; if (this.libero(this.x, this.z, modo, r)) { this.rotta = this.yaw = r; break } }
@@ -55,7 +55,7 @@ export class Gioco {
   }
   /** teletrasporto: luoghi, mappa, collegamenti condivisi */
   vai(x: number, z: number, yaw = this.yaw, pitch = -.08) {
-    this.ferma(); this.mix = null; this.volo = this.hv = 0; this.vel = 0; this.yaw = this.rotta = yaw; this.pitch = pitch
+    this.ferma(); this.mix = null; this.volo = this.hv = 0; this.vel = 0; if (this.torna) { this.torna = false; this.vista = 'terza' } this.yaw = this.rotta = yaw; this.pitch = pitch
     if (this.modo === 'auto') { const s = this.strada(x, z); if (s) { x = s.x; z = s.z; this.rotta = this.yaw = s.r } }
     else { const q = this.V.suolo.vicina(x, z, (_, a, b) => this.libero(a, b)); if (q) [x, z] = q }
     this.x = x; this.z = z; this.y = this.M.quota(x, z); this.dc = CORPO[this.modo].d; this.fov = this.cam.aspect < 1 ? 74 : 62
@@ -93,7 +93,7 @@ export class Gioco {
   private largo() { return Math.max(PANORAMA.fov, Math.min(82, 2 * Math.atan(Math.tan(24 * G) / Math.max(.3, this.cam.aspect)) / G)) }
   private balaustra() { const q = this.V.suolo.vicina(PANORAMA.x, PANORAMA.z, (_, a, b) => this.libero(a, b, 'piedi'), 20) || [PANORAMA.x, PANORAMA.z]; return new T.Vector3(q[0], this.M.quota(q[0], q[1]) + 1.72, q[1]) }
   private posaIn(p: T.Vector3, t: number): Posa { const e = morbido(t), cy = Math.atan2(72 - p.x, p.z) - .5 * G; return { p, yaw: cy + giro(PANORAMA.yaw * G - cy) * e, pitch: -1.0 * G + (PANORAMA.pitch + 1.0) * G * e, fov: 21 + (this.largo() - 21) * e } }
-  private sistema(p: T.Vector3) { this.modo = 'piedi'; this.vista = 'prima'; this.x = p.x; this.z = p.z; this.y = p.y - 1.72; this.yaw = this.rotta = PANORAMA.yaw * G; this.pitch = PANORAMA.pitch * G; this.vel = 0; this.fov = this.largo(); this.evento('modo', 'piedi') }
+  private sistema(p: T.Vector3) { this.modo = 'piedi'; if (this.vista === 'terza') { this.vista = 'prima'; this.torna = true } this.x = p.x; this.z = p.z; this.y = p.y - 1.72; this.yaw = this.rotta = PANORAMA.yaw * G; this.pitch = PANORAMA.pitch * G; this.vel = 0; this.fov = this.largo(); this.evento('modo', 'piedi') }
   arrivo() {                     // dalla bici la camera scivola fino alla balaustra e si apre sulla citta'
     const p = this.balaustra(), c = this.cam, da = c.position.clone(), y0 = -c.rotation.y, p0 = c.rotation.x, f0 = c.fov, fine = this.posaIn(p, 0), m = da.clone().lerp(p, .5); m.y = Math.max(da.y, p.y) + 2.2; this.evento('panorama')
     this.scena = { t: 0, T: 17, f: s => { if (s < 7) { const e = morbido(s / 7), a = da.clone().lerp(m, e), b = m.clone().lerp(p, e); return { p: a.lerp(b, e), yaw: y0 + giro(fine.yaw - y0) * e, pitch: p0 + (fine.pitch - p0) * e, fov: f0 + (fine.fov - f0) * morbido((s - 2) / 5) } } return this.posaIn(p, (s - 7) / 10) }, poi: () => this.sistema(p) }

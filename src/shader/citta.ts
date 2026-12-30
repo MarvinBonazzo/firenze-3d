@@ -11,6 +11,7 @@ uniform sampler2DArray tMat,tNor,tFin,tFinM;
 const vec3 INT[16]=vec3[16](vec3(.86,.74,.52),vec3(.88,.78,.58),vec3(.80,.64,.40),vec3(.90,.83,.68),vec3(.84,.70,.50),vec3(.78,.60,.40),vec3(.91,.86,.75),vec3(.82,.76,.66),vec3(.87,.71,.48),vec3(.76,.71,.63),vec3(.88,.75,.60),vec3(.83,.66,.47),vec3(.92,.88,.80),vec3(.80,.55,.40),vec3(.85,.80,.71),vec3(.89,.72,.44));
 vec4 M(float l,vec2 u,vec2 dx,vec2 dy){return textureGrad(tMat,vec3(u,l),dx,dy);}
 vec3 Nm(float l,vec2 u,vec2 dx,vec2 dy){vec3 n=textureGrad(tNor,vec3(u,l),dx,dy).xyz*2.-1.;return n;}
+float zona(vec2 p,vec2 c,vec2 a,vec2 r){p-=c;vec2 q=abs(vec2(dot(p,a),dot(p,vec2(-a.y,a.x)))/r);return step(max(q.x,q.y),1.);}
 void main(){
   taglia(vP);
   int k=int(vA.x);vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;
@@ -136,6 +137,8 @@ void main(){
   }
   if(px<.09){float f=smoothstep(.09,.02,px)*(k==16||k==48?1.:.8);vec3 n=normalize(vec3(nt.xy*f,max(nt.z,.3)));N=normalize(Tg*n.x+Bt*n.y*(abs(vN.y)>.93?-1.:1.)+N*n.z);}
   vec3 c=illumina(a,N,vP,ru,ao,sp)+em;
+  if(uLumi>0.&&k<32&&bordoA(vP.xz)>1.){vec2 q=vP.xz;                                  // corpi delle chiese accesi per intero, come nelle foto notturne vere
+    float z=zona(q,vec2(566.,512.),vec2(.880,.475),vec2(66.,24.))+zona(q,vec2(-167.,-196.),vec2(.976,-.216),vec2(48.,26.))*.7+zona(q,vec2(-603.,655.),vec2(.42,-.91),vec2(54.,28.))*.6;if(z>0.&&vP.y>54.){flood=z;hf=26.;}}
   if(flood>0.&&uLumi>0.&&k!=40&&k!=41){float hh=max(vP.y-(bordoA(vP.xz)>1.?textureLod(tAlt,uvA(vP.xz),0.).r+49.:vP.y),0.);float up=.55+.45*max(-vN.y,0.)+.25*(1.-abs(vN.y));
     c+=a*mix(vec3(1.,.70,.38),vec3(1.,.82,.60),step(.5,h11(sm+3.)))*flood*uLumi*(k==45?.42:.80)*up*(.30+.80*exp(-hh/hf))*(.8+.4*vn(vec2(vP.x+vP.z,vP.y*.4)*.16))*ao;}
   o=vec4(tono(velo(c,vP)),1.);}`

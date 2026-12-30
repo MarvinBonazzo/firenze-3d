@@ -166,7 +166,18 @@ for e in osm("nodi_vicini"):
     if e["tags"].get("highway") == "street_lamp":
         x, n = map(float, da_lonlat(e["lon"], e["lat"]))
         if VX0 < x < VX1 and VN0 < n < VN1 and lib(x, n, 9) and not cel(edi, x, n, 2) and not cel(acqua, x, n): metti(x, n, float(ter(x, n)), 0, 0)
-LA = np.array(LA); log("lampioni vicini", len(LA), np.bincount(LA[:, 3].astype(int)))
+LA = np.array(LA)
+# sui ponti i lampioni stanno ai lati, contro la spalletta: mai in mezzo alla carreggiata
+import pickle
+sp = 0
+for P_, q_ in pickle.load(open(f"{CACHE}/collisioni_extra.pkl", "rb"))["impalcati"]:
+    if not isinstance(q_, tuple): continue
+    a_, t_, S_, _ = q_; a_, t_ = np.array(a_), np.array(t_); nr_ = np.array([t_[1], -t_[0]]); hw_ = abs((np.array(P_[0]) - a_) @ nr_); c_ = a_ + t_ * S_[-1] / 2
+    if np.hypot(c_[0] + 222, c_[1] + 600) < 40: continue          # Ponte Vecchio ha le botteghe ai lati
+    s_, d_ = (LA[:, :2] - a_) @ t_, (LA[:, :2] - a_) @ nr_; m_ = (s_ > -2) & (s_ < S_[-1] + 2) & (abs(d_) < hw_)
+    for k_, i_ in enumerate(np.nonzero(m_)[0][np.argsort(s_[m_])]): LA[i_, :2] = a_ + t_ * s_[i_] + nr_ * (1 if k_ % 2 else -1) * (hw_ - .85); sp += 1
+print("lampioni accostati alle spallette dei ponti:", sp)
+log("lampioni vicini", len(LA), np.bincount(LA[:, 3].astype(int)))
 np.save(f"{CACHE}/lampioni.npy", LA)
 # ================= arredi: panchine, rastrelliere, motorini, dehors, auto in sosta
 OG = []       # x, n, y, angolo, tipo : 0 panchina 1 bici 2 motorino 3 tavolino+sedie 4 ombrellone 5 auto 6 fioriera 7 cestino 8 fontanella 9 banco del mercato
