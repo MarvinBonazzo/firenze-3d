@@ -17,6 +17,7 @@ def rett(w, h): return [(-w / 2, 0), (w / 2, 0), (w / 2, h), (-w / 2, h)]
 def tondo(w, h=0, n=20): return [(w / 2 * math.cos(k), w / 2 + w / 2 * math.sin(k)) for k in np.linspace(0, 2 * math.pi, n, endpoint=False)]
 FORME = dict(arco=arco, ogiva=ogiva, rett=rett, tondo=tondo)
 
+CHIESE = {'duomo', 'cupola', 'campanile', 'battistero', 'scroce', 'santacroce', 'smn', 'santamarianovella', 'sanminiato', 'orsanmichele', 'santospirito', 'sanlorenzo', 'badia', 'sinagoga', 'pazzi', 'annunziata', 'sanmarco', 'ognissanti', 'carmine'}      # vetrate colorate solo nelle chiese
 class Mo(T5.Mesh):
     def __init__(s, nome, cx, cn, base, luce=(0, 20)):
         super().__init__(cx, cn, .01); s.nome, s.base, s.luce, s.pan, s.bug, s.w = nome, base, luce, (3., 5.), 0, 0; s.det = False
@@ -59,7 +60,10 @@ class Mo(T5.Mesh):
                 nn = np.array([-(p1[1] - p0[1]), p1[0] - p0[0]]) / l; N = np.array([t[0] * nn[0], t[1] * nn[0], nn[1]])
                 s.tri([e[0], e[1], g[1], g[0]], [[0, 0], [l, 0], [l, pr], [0, pr]], ms, [0, 1, 2, 0, 2, 3], N, w, det)
             if fondo is not None:
-                I = earcut.triangulate_float64(R, np.array([k], np.uint32)); s.tri(f3(R[:, 0], R[:, 1], pr), R - R.min(0), fondo, I, N3, w, det)
+                I = earcut.triangulate_float64(R, np.array([k], np.uint32)); P_ = f3(R[:, 0], R[:, 1], pr); lato = np.ptp(R, axis=0)
+                if fondo == VETRATA:          # ogni finestra ha misure e seme propri: telaio e luce accesa cambiano una per una
+                    aa, bb, cc = s.abc(fondo, w); sm = int((P_[0] @ [12.9898, 78.233, 37.719]) * 7) & 255; s.agg(P_, N3, R - R.min(0), aa, (int(min(lato[0] * 20, 255)), int(min(lato[1] * 20, 255)), int(s.nome in CHIESE), bb[3]), (*cc[:3], sm), I, s.det if det is None else det)
+                else: s.tri(P_, R - R.min(0), fondo, I, N3, w, det)
     def muro2(s, a, b, z0, z1, m, fori, sp=.8, **k):         # muro passante: due facce e aperture libere
         L = math.hypot(b[0] - a[0], b[1] - a[1]); t = ((b[0] - a[0]) / L, (b[1] - a[1]) / L); n = (t[1], -t[0])
         s.muro(a, b, z0, z1, m, [(f[0], f[1], f[2], f[3], f[4], None, sp) + tuple(f[7:]) for f in fori], **k)

@@ -35,6 +35,10 @@ Tutto è stato scaricato in fase di preparazione. Il sito finito non interroga s
 | Nomi di strade e negozi | Dehors, bici, motorini e auto in sosta |
 | Tracciati e fermate del tram (T1 e T2) | Orari del tram |
 
+**Ponti.** Asse, larghezza e quota vengono dai dati comunali e dal LiDAR; le arcate sono modellate a mano. Per Ponte San Niccolò ho seguito le misure di [Structurae](https://structurae.net/en/structures/san-niccolo-bridge): arcata unica di 87,5 m, lunghezza 132 m.
+
+**Cosa non ho trovato.** Nel catalogo non risulta un livello separato dei gradini né uno dei lampioni comunali: per le scale ho usato OpenStreetMap, per i lampioni la distribuzione descritta sopra.
+
 ## Il percorso in bici
 Controllato su OpenStreetMap: 4,6 km, tutti collegati. Due avvertenze reali:
 - alcuni tratti sono "bici a mano": circa 20 m di Via dei Calzaiuoli, parte di Piazza della Signoria, il centro di Ponte Vecchio e i raccordi sul Piazzale;

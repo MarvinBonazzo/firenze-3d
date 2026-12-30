@@ -8,7 +8,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "foto": "node strumenti/foto.mjs"
+    "foto": "node strumenti/foto.mjs",
+    "fps": "node strumenti/fps.mjs media 1920x1080",
+    "peso": "node strumenti/peso.mjs 50 media"
   },
   "dependencies": {
     "three": "^0.188.0"
