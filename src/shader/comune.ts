@@ -7,7 +7,7 @@ export const U: Record<string, { value: any }> = {
   uSole: { value: new T.Vector3(0, 1, 0) }, uSoleC: { value: new T.Vector3() }, uZen: { value: new T.Vector3() }, uOriz: { value: new T.Vector3() }, uBasso: { value: new T.Vector3() },
   uVelo: { value: 1 }, uEspo: { value: 1 }, uArea: { value: new T.Vector4(-1536, 1152, 3328, 3072) },
   tAlt: { value: null }, tMed: { value: null }, tLon: { value: null }, tLuce: { value: null }, tVetr: { value: null }, tSuoA: { value: null }, tSuoB: { value: null }, tLonC: { value: null }, tLonL: { value: null },
-  tCas: { value: casuali() }, tMat: { value: null }, tNor: { value: null }, tFin: { value: null }, tFinM: { value: null }, tFinN: { value: null }, tNuv: { value: null }, tRum: { value: null },
+  tCas: { value: casuali() }, tMat: { value: null }, tNor: { value: null }, tFin: { value: null }, tFinM: { value: null }, tFinN: { value: null }, tFac: { value: null }, tFacN: { value: null }, tMon: { value: null }, tOrto: { value: null }, tNuv: { value: null }, tRum: { value: null },
   tOmb: { value: null }, uOmbM: { value: new T.Matrix4() }, uOmbR: { value: 0 }, uOmbB: { value: .00025 }, uOmbC: { value: new T.Vector3() },
   tOmb2: { value: null }, uOmb2M: { value: new T.Matrix4() }, uOmb2R: { value: 0 }, uAda: { value: 1 },
   uFaroP: { value: new T.Vector3() }, uFaroD: { value: new T.Vector3(0, 0, 1) }, uFaroI: { value: 0 },
@@ -43,13 +43,13 @@ vec3 velo(vec3 c,vec3 p){vec3 v=p-uCam;float l=length(v);vec3 d=v/max(l,.001);
   vec3 o=cieloC(normalize(vec3(d.x,max(d.y,.03),d.z)));return mix(c,o*mix(vec3(.80,.90,1.),vec3(1.),min(x*.6,1.)),min(f,vec3(.93)));}
 float pcf(sampler2DShadow t,vec3 c,float e){return .25*(texture(t,vec3(c.xy+vec2(-.7,-.4)*e,c.z))+texture(t,vec3(c.xy+vec2(.4,-.7)*e,c.z))+texture(t,vec3(c.xy+vec2(.7,.4)*e,c.z))+texture(t,vec3(c.xy+vec2(-.4,.7)*e,c.z)));}
 // prova veloce: questo punto del muro puo' prendere il sole? (evita calcoli nei vicoli in ombra)
-bool alSole(vec3 p,vec3 N){if(bordoA(p.xz)<=20.)return true;float r=textureLod(tLuce,uvA(p.xz+N.xz*.9),0.).r;return p.y+1.6>r*r*100.+textureLod(tAlt,uvA(p.xz),0.).r+49.;}
+bool alSole(vec3 p,vec3 N){if(bordoA(p.xz)<=20.)return true;float r=textureLod(tLuce,uvA(p.xz+N.xz*1.7),0.).r;return p.y+1.6>r*r*100.+textureLod(tAlt,uvA(p.xz+N.xz*1.7),0.).r+49.;}
 float ombraS(vec3 p,vec3 N){
   float r=1.,o=0.;float ob=1.-max(dot(N,uSole),0.);                                     // r: quota ancora da decidere, dalla mappa piu' fine alla piu' larga
   if(uOmbR>0.){vec3 c=(uOmbM*vec4(p+N*(.022+.05*ob),1.)).xyz;float q=max(abs(c.x-.5),abs(c.y-.5));if(q<.5){float w=smoothstep(.5,.42,q);c.z+=uOmbB;o+=pcf(tOmb,c,1./1300.)*w;r-=w;}}
   if(r>0.&&uOmb2R>0.){vec3 c=(uOmb2M*vec4(p+N*(.06+.10*ob),1.)).xyz;float q=max(abs(c.x-.5),abs(c.y-.5));if(q<.5){float w=smoothstep(.5,.44,q)*r;c.z+=uOmbB*1.6;o+=pcf(tOmb2,c,1./1900.)*w;r-=w;}}
   if(r>.001){float s1=1.,b=bordoA(p.xz);
-    if(b>1.){vec4 t=textureLod(tLuce,uvA(p.xz+N.xz*.9),0.);float g=textureLod(tAlt,uvA(p.xz),0.).r+49.;float s=t.r*t.r*100.+g;
+    if(b>1.){vec4 t=textureLod(tLuce,uvA(p.xz+N.xz*1.7),0.);float g=textureLod(tAlt,uvA(p.xz+N.xz*1.7),0.).r+49.;float s=t.r*t.r*100.+g;
       s1=smoothstep(-.35,.45,p.y+N.y*.35+.12-s);s1=mix(1.,s1,clamp(b/20.,0.,1.));}
     o+=s1*r;}
   return o;}
@@ -59,11 +59,11 @@ vec3 dintorni(vec3 R,float cv){float so=mix(.95,.10,cv);vec3 cs=vec3(.60,.50,.37
 // albedo lineare, normale, posizione, rugosita', occlusione propria, riflesso
 vec3 illumina(vec3 a,vec3 N,vec3 P,float ru,float ao,float spec){
   vec3 V=normalize(uCam-P);float b=bordoA(P.xz);vec4 t=vec4(0.,.9,0.,0.);float g=P.y,ve=0.,rb=.8;
-  if(b>1.){vec2 q=uvA(P.xz+N.xz*1.3);t=textureLod(tLuce,q,0.);g=textureLod(tAlt,uvA(P.xz),0.).r+49.;vec3 vq=textureLod(tVetr,q,0.).rgb;ve=vq.r;rb=mix(.8,vq.b,clamp(b/20.,0.,1.));if(vq.g>0.)g=max(g,40.+vq.g*63.75);}
+  if(b>1.){vec2 q=uvA(P.xz+N.xz*1.3);t=textureLod(tLuce,q,0.);g=textureLod(tAlt,uvA(P.xz+N.xz*1.7),0.).r+49.;vec3 vq=textureLod(tVetr,q,0.).rgb;ve=vq.r;rb=mix(.8,vq.b,clamp(b/20.,0.,1.));if(vq.g>0.)g=max(g,40.+vq.g*63.75);}
   float hh=max(P.y-g,0.);if(P.y<g-1.)hh=9.;float cv=mix(t.g,1.,clamp(hh/22.,0.,1.));cv=mix(1.,cv,clamp(b/20.,0.,1.));
   float nl=max(dot(N,uSole),0.),om=nl>0.&&gOmb>0.?ombraS(P,N)*gOmb:0.;
   // cielo: piu' chiaro verso il sole e all'orizzonte
-  vec3 sh=normalize(vec3(uSole.x,0.,uSole.z));vec3 zz=uZen*.95+uOriz*.40;zz=mix(zz,vec3(dot(zz,vec3(.3,.5,.2)))*vec3(1.02,1.,.98),.34*(1.-uNotte));zz*=1.+.30*dot(N,sh)*(1.-uNotte);
+  vec3 sh=normalize(vec3(uSole.x,0.,uSole.z));vec3 zz=uZen*.95+uOriz*.40;zz=mix(zz,vec3(dot(zz,vec3(.3,.5,.2)))*vec3(1.04,1.,.95),.50*(1.-uNotte));zz*=1.+.30*dot(N,sh)*(1.-uNotte);
   float cq=mix(cv*(.35+.65*cv),cv*.80+.20,uNotte);vec3 am=mix(uBasso,zz,N.y*.5+.5)*mix(cq*.98+.34,cq,uNotte);
   // il sole rimbalza dal lastricato e dalle facciate di fronte
   am+=uSoleC*vec3(1.,.87,.68)*(1.-uNotte)*rb*(.19-.115*N.y)*mix(1.,.72,clamp(hh/25.,0.,1.));am+=uSoleC*vec3(1.,.90,.76)*(1.-uNotte)*.030;
@@ -87,6 +87,8 @@ vec3 tono(vec3 c){c*=uEspo*uAda;
   c=pow(max(c,0.),vec3(mix(1.24,1.14,uNotte)));float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,mix(1.20,1.34,uNotte));
   c=mat3(1.19688,-.0528968,-.0529716,-.0980209,1.15190,-.0980434,-.0990297,-.0989612,1.15107)*c;return clamp(c,0.,1.);}
 vec3 lin(vec3 c){return c*c*(c*.305+.682)+c*.0125;}
+// colore di un punto della foto aerea (gia' ripulita dalla foschia in 16_ortofoto.py)
+vec3 aerea(vec3 c){return lin(c)/2.2;}
 void taglia(vec3 p){if(p.y<uRiflY)discard;}
 `
 /** come materiale(), ma il taglio sotto il pelo dell'acqua esiste solo nella versione per il riflesso: senza "discard" la scheda grafica salta da sola i muri nascosti */

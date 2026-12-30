@@ -23,7 +23,7 @@ type Ag = { v: Via; i: number; d: number; s: number; off: number; ot: number; ve
 const FOLLA = [[-60, -10, 110, 1.5], [-60, -190, 90, 1.3], [-20, -405, 85, 1.5], [-25, -520, 70, 1.1], [-218, -575, 75, 1.6], [-150, -480, 80, .9], [470, -470, 90, .8], [-540, 30, 100, .8], [-190, 260, 110, 1.0], [-230, -330, 90, 1.0], [-630, -740, 80, .7], [-470, -850, 90, .6], [750, -1115, 80, 1.3], [-740, 200, 150, .7], [60, 330, 120, .5], [330, -180, 110, .5], [740, -930, 70, .5]]
 export class Vita {
   suolo = new Suolo(); persone: Ag[] = []; ciclisti: Ag[] = []; traffico: Ag[] = []; bici!: Gruppo; tramM!: Gruppo; tramT!: Gruppo; stick!: Gruppo; fari!: T.Mesh; vie: Via[] = []; private ad = new Map<number, [Via, number][]>(); private linee: { p: Float32Array; t: Float32Array; l: number; T: number; n: number }[] = []; tramPos: { x: number; y: number; z: number; v: number }[] = []
-  N!: Float32Array; private nd: number[] = []; private na: number[] = []; giocatore = { x: 0, z: 0, fi: 0, vel: 0, modo: 'piedi' }; private fP!: Float32Array; terra!: T.Mesh; private oP = new Float32Array(400 * 4); private oQ = new Float32Array(400 * 2); private nO = 0; avanti = new T.Vector3(); densita = 1
+  N!: Float32Array; private nd: number[] = []; private na: number[] = []; giocatore = { x: 0, z: 0, fi: 0, vel: 0, modo: 'piedi', vista: null as number[] | null }; private fP!: Float32Array; terra!: T.Mesh; private oP = new Float32Array(400 * 4); private oQ = new Float32Array(400 * 2); private nO = 0; avanti = new T.Vector3(); densita = 1
   constructor(public M: Mondo, public O: Oggetti) {}
   async carica() {
     await this.suolo.carica(); const C = this.O.citta; this.N = C.nodi
@@ -75,19 +75,27 @@ export class Vita {
   campanello() {               // chi e' davanti e vicino si sposta di lato
     const g = this.giocatore; let n = 0; for (const a of this.persone) { const dx = a.x - g.x, dz = a.z - g.z, d = Math.hypot(dx, dz); if (d > 16) continue; const s = Math.sin(g.fi), c = Math.cos(g.fi); if (dx * s + dz * c < -1) continue; const lato = dx * c - dz * s > 0 ? 1 : -1, w = Math.cos(a.fi - g.fi) > 0 ? 1 : -1; a.scansa = -lato * w * 2.2; a.t = 3; a.fermo = 0; n++ } return n
   }
+  private vistaP = false; private quiete = 0; private pg = [0, 0]
   aggiorna(dt: number, tempo: number, cam: T.Vector3) {
     const g = this.giocatore, q = this.M.q, no = U.uNotte.value, px = g.x, pz = g.z, alto = cam.y - this.M.suolo(cam.x, cam.z), pedo = (v: Via) => v.cl <= 5 && (v.cl <= 2 || Math.random() < .3), car = (v: Via) => !!v.auto && v.cl >= 2, cic = (v: Via) => v.bici > 1 && !v.sca && v.cl <= 4
     const R = 85, visti = alto < 110, fol = this.folla(px, pz); const nP = visti ? Math.round(q.gente * Math.min(1, fol * .72) * (1 - .52 * no) * this.densita) : 0
     let prove = 0; while (this.persone.length < nP && prove++ < 10) { const a = this.nasci(this.nd, px, pz, this.persone.length < nP * .6 ? 6 : 42, R, pedo); if (!a) break; a.va = .85 + Math.random() * .6; a.ot = (Math.random() - .5) * (a.v.cl === 1 ? 4.4 : 2.2); a.off = a.ot; a.k = Math.floor(Math.random() * 8); if (Math.random() < .2) a.fermo = 4 + Math.random() * 25; this.passo(a, .01, pedo, false); if (this.suolo.v(a.x, a.z) !== 1) this.persone.push(a) }
+    { const m = Math.hypot(px - this.pg[0], pz - this.pg[1]); this.quiete = m > .4 * dt ? 0 : this.quiete + dt; this.pg = [px, pz] }
+    // davanti alla balaustra del Piazzale nessuno copre il panorama: chi c'e' gia' si toglie all'arrivo, chi si avvicina torna indietro
+    const bv = g.vista, nuova = !!bv && !this.vistaP; this.vistaP = !!bv
     const via: Ag[] = []
     for (const a of this.persone) { const dx = a.x - px, dz = a.z - pz, d = Math.hypot(dx, dz); if (d > R + 12 || (this.persone.length - via.length > nP + 4 && d > 45)) { via.push(a); continue }
+      if (bv) { const e = Math.hypot(a.x - bv[0], a.z - bv[1]); if (e < 9 && (nuova || e < 4)) { via.push(a); continue } if (e < 9 && (a.x - bv[0]) * Math.sin(a.fi) + (a.z - bv[1]) * Math.cos(a.fi) < 0 && a.v.n[a.i + a.d] !== undefined) { const N = this.N, p = a.v.n[a.i], q = a.v.n[a.i + a.d], l = Math.hypot(N[q * 2] - N[p * 2], N[q * 2 + 1] - N[p * 2 + 1]); a.i += a.d; a.d *= -1; a.s = Math.max(0, l - a.s); a.ot *= -1; a.off *= -1; a.fermo = 0 } }
       if (a.t > 0) { a.t -= dt; if (a.t <= 0) a.scansa = 0 } if (a.fermo > 0) a.fermo -= dt; else if (Math.random() < dt * .012) a.fermo = 3 + Math.random() * 14
       a.vel += ((a.fermo > 0 ? 0 : a.va * (a.t > 0 ? 1.7 : 1)) - a.vel) * Math.min(1, dt * 4)
       if (d < 1.5 && !a.t && g.modo !== 'auto') { const lato = Math.sin(a.fi) * dz - Math.cos(a.fi) * dx; a.scansa = lato > 0 ? -1.1 : 1.1; a.t = 1.2 } if (g.modo === 'auto' && d < 9 && !a.t) this.campanello()
-      if (a.vel > .02 || a.scansa) { if (!this.passo(a, dt, pedo, false)) via.push(a) } a.f += a.vel * dt * 4.1; if (a.vel < .05) a.f += dt; const y = this.M.quota(a.x, a.z); a.y += (y - a.y) * Math.min(1, dt * 12) }
+      if (a.vel > .02 || a.scansa) { if (!this.passo(a, dt, pedo, false)) via.push(a) } a.f += a.vel * dt * 4.1; if (a.vel < .05) a.f += dt
+      // nessuno si pianta davanti agli occhi: spazio personale stretto mentre ci si muove, largo per chi si e' fermato a guardare
+      { const ex = a.x - px, ez = a.z - pz, e = Math.hypot(ex, ez) || .01, rg = this.quiete > 1.5 ? 5 : 1.7; if (e < rg && g.modo !== 'auto') { const s = Math.min(rg - e, dt * (e < 1.7 ? 7 : 1.8)), nx = a.x + ex / e * s, nz = a.z + ez / e * s; if (this.suolo.v(nx, nz) !== 1) { a.x = nx; a.z = nz } if (a.fermo > 0) a.fermo = 0 } }
+      const y = this.M.quota(a.x, a.z); a.y += (y - a.y) * Math.min(1, dt * 12) }
     if (via.length) this.persone = this.persone.filter(a => !via.includes(a))
     const G = this.O.gente; this.nO = 0; for (const x of G) x.zero(); this.bici.zero()
-    const vesti = (a: { sem: number; k: number; f: number }, x: number, y: number, z: number, fi: number, moto: number) => { if ((x - cam.x) * this.avanti.x + (z - cam.z) * this.avanti.z < -7) return; this.ombra(x, y, z, fi, moto === -1 ? .30 : .44, moto === -1 ? .95 : .44); G[a.k].metti(x, y, z, fi, STOFFE[a.sem % 12], a.sem % 97, a.k === 1 || a.k === 5 ? STOFFE[(a.sem >> 5) % 12] : CALZONI[(a.sem >> 4) % 7], 0, .94 + (a.sem % 13) * .009, (a.k % 2 ? .95 : 1.0) * (.96 + (a.sem % 11) * .008), moto, a.f) }
+    const vesti = (a: { sem: number; k: number; f: number }, x: number, y: number, z: number, fi: number, moto: number) => { if ((x - cam.x) ** 2 + (z - cam.z) ** 2 < 1 && Math.abs(cam.y - y) < 3) return; if ((x - cam.x) * this.avanti.x + (z - cam.z) * this.avanti.z < -7) return; this.ombra(x, y, z, fi, moto === -1 ? .30 : .44, moto === -1 ? .95 : .44); G[a.k].metti(x, y, z, fi, STOFFE[a.sem % 12], a.sem % 97, a.k === 1 || a.k === 5 ? STOFFE[(a.sem >> 5) % 12] : CALZONI[(a.sem >> 4) % 7], 0, .94 + (a.sem % 13) * .009, (a.k % 2 ? .95 : 1.0) * (.96 + (a.sem % 11) * .008), moto, a.f) }
     if (visti) { for (const a of this.persone) vesti(a, a.x, a.y, a.z, a.fi, Math.min(1.2, a.vel / 1.25)); for (const [x, y, z, fi, s] of this.O.seduti) if ((x - px) ** 2 + (z - pz) ** 2 < 4900) vesti({ sem: Math.floor(caso(s, 3) * 1e6), k: Math.floor(caso(s, 4) * 8), f: tempo + s }, x, y, z, fi, -2) }
     // ciclisti e automobili
     const mandria = (L: Ag[], n: number, nodi: number[], f: (v: Via) => boolean, r1: number, auto: boolean) => {

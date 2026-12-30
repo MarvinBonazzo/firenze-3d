@@ -30,6 +30,7 @@ TAGLI = _tagli()
 # lati di edifici le cui facciate sono modellate a mano
 SALTA = [LineString(l) for l in ([(520.4, -468.1), (500.9, -505.0)], [(-560.0, 104.0), (-526.0, 103.7)], [(-641.0, -691.6), (-612.9, -705.9)], [(757.5, -1476.8), (743.9, -1493.4)], [(-394.2, -840.4), (-467.9, -889.0), (-539.1, -935.0)],
          [(-52.2, -586.6), (-29.6, -513.4), (-11.2, -454.6)], [(2.0, -454.0), (-18.4, -522.3), (-38.8, -590.4)], [(-52.2, -586.6), (-38.8, -590.4)], [(-49.5, -599.6), (-36.0, -603.6)])]
+PORTICO = Polygon([(2.0, -454.0), (-38.8, -590.4), (-52.2, -586.6), (-11.2, -454.6)]).buffer(6.5)
 _ST, _TT = STRtree(SALTA), STRtree([p.boundary for p in TAGLI])
 def saltato(p, q):
     m = Point((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
@@ -313,7 +314,7 @@ def costruisci(isolati, ter, mesh_di, vicino, passaggi=None, negozi=None, extra=
         if ptree is not None:
             U_ = unary_union([p.buffer(.02) for p in sb])
             for q in ptree.query(U_, predicate="intersects"):
-                c_, hp_, qg = passaggi[q]; it = c_.intersection(U_)
+                c_, hp_, qg = passaggi[q]; it = c_.intersection(U_).difference(PORTICO)      # sotto il portico degli Uffizi pareti e volte sono gia' modellate a mano
                 for g in getattr(it, "geoms", [it]):
                     if g.geom_type != "Polygon" or g.area < 1.5: continue
                     R = np.array(g.exterior.coords)[:-1]

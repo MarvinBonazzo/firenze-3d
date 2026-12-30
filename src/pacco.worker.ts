@@ -34,24 +34,28 @@ export async function leggi(url: string) {
   if (a.p && a.n && a.u) { a.p = largo(a.p, Int16Array); a.n = largo(a.n, Int8Array) }
   return { m: t.m, a }
 }
-async function strisce(id: number, url: string, h: number) {
+async function strisce(id: number, url: string, h: number, lw = 0) {
   try {
     const r = await fetch(url); if (!r.ok) throw new Error(r.status + ' ' + url)
-    const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), w = b.width, n = b.height / h, l: Uint8Array[] = []
-    // si passa da WebGL e non dal canvas 2D, che rovinerebbe i colori sotto le zone trasparenti; un livello alla volta, cosi' non ci sono limiti di misura
+    const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), w = lw || b.width, R = b.height / h, n = R * b.width / w, l: Uint8Array[] = []
+    // si passa da WebGL e non dal canvas 2D, che rovinerebbe i colori sotto le zone trasparenti. Il foglio si carica intero e si leggono i riquadri:
+    // ritagliarlo con createImageBitmap non va bene, perche' Firefox darebbe sempre il primo riquadro
     const gl = new OffscreenCanvas(1, 1).getContext('webgl2'); if (!gl) throw new Error('niente webgl nel worker')
-    const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.bindFramebuffer(gl.FRAMEBUFFER, f)
+    const intero = Math.max(b.width, b.height) <= gl.getParameter(gl.MAX_TEXTURE_SIZE), t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.bindFramebuffer(gl.FRAMEBUFFER, f)
+    if (intero) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0) }
+    const C = intero ? null : new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })!
     for (let i = 0; i < n; i++) {
-      const k = await createImageBitmap(b, 0, i * h, w, h, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), o = new Uint8Array(w * h * 4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, k)
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, o); k.close(); l.push(o)
+      const x = Math.floor(i / R) * w, y = (i % R) * h; let o = new Uint8Array(w * h * 4)
+      if (C) { C.clearRect(0, 0, w, h); C.drawImage(b, x, y, w, h, 0, 0, w, h); o = new Uint8Array(C.getImageData(0, 0, w, h).data.buffer) } else gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, o)
+      if (!lw || o.some((v, i) => v > 12 && (i & 3) < 3)) l.push(o)        // i riquadri vuoti in fondo al foglio non contano
     }
     gl.getExtension('WEBGL_lose_context')?.loseContext()
     b.close(); (self as any).postMessage([id, { m: null, a: { l } }], l.map(x => x.buffer))
   } catch (x) { (self as any).postMessage([id, null, String(x)]) }
 }
 self.onmessage = async (e: MessageEvent) => {
-  const [id, url, h] = e.data
-  if (h) return strisce(id, url, h)
+  const [id, url, h, w] = e.data
+  if (h) return strisce(id, url, h, w)
   try { const r = await leggi(url); (self as any).postMessage([id, r], Object.values(r.a).map((x: any) => x.buffer)) }
   catch (x) { (self as any).postMessage([id, null, String(x)]) }
 }

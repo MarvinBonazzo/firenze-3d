@@ -116,7 +116,7 @@ luci = np.array(luci);
 if len(luci) > 30000: luci = luci[rng.permutation(len(luci))[:30000]]
 gl = np.zeros((KK, KK), np.float32); np.add.at(gl, (((RR - luci[:, 1]) / PP).astype(int), ((luci[:, 0] + RR) / PP).astype(int)), 1); gl = ndi.gaussian_filter(gl, 1.6) * 9
 from PIL import Image
-Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).save(f"{PUB}/lontano.webp", quality=80, method=6)
+Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).save(f"{CACHE}/lontano_disegnato.png")          # riserva: il sito usa l'ortofoto (16_ortofoto.py)
 Image.fromarray(np.clip(gl * 255, 0, 255).astype(np.uint8)).resize((1024, 1024), Image.BOX).save(f"{PUB}/lontano_luci.webp", quality=75, method=6)
 log("luci lontane", len(luci))
 # ================= lampioni vicini

@@ -30,7 +30,7 @@ def linea(w): return np.c_[da_lonlat([p["lon"] for p in w["geometry"]], [p["lat"
 
 ter = T5.Terreno(); tc = cache("terreno"); acqua = tc["acqua"]; dtm = tc["dtm"]
 S = [s for s in T4.sagome(["edifici_vicini"]) if s[2].intersects(box(VX0, VN0, VX1, VN1))]
-NOCOL = {21744598, 21744599, 21744600, 21744601, 43284457, 787789877}      # corridoio vasariano e loggia: si passa sotto
+NOCOL = {43284457, 787789877}      # loggia: si passa sotto
 edi = ras([s[2] for s in S if s[0] not in NOCOL and s[1]["building"] not in ("roof",)]).astype(bool)
 log("edifici", edi.sum() / 4)
 STR = osm("strade_vicine")
@@ -82,6 +82,7 @@ STON = ("sett", "paving_stones", "unhewn_cobblestone", "cobblestone", "pebblesto
 carr = [(l, c, w) for w, l, c in strade if c >= 1]
 def pav(w, l):
     s = w["tags"].get("surface"); x, n = l.mean(0)
+    if CL[w["tags"]["highway"]] < 4 and -900 < x < 600 and -700 < n < 480: return 1                       # nel centro storico si cammina sulla pietra anche dove OSM scrive asfalto
     if s in STON: return 1
     if s in ("asphalt", "concrete", "paved"): return 2
     if s in ("fine_gravel", "gravel", "compacted", "ground", "dirt", "earth", "unpaved", "grass"): return 3
@@ -135,14 +136,18 @@ ppi, dpi_, _ = tipo_attorno(pie, pav, 2)
 dsm = mosaico("dsm", VX0, VX1, VN0, VN1); nd = np.nan_to_num(dsm - np.nan_to_num(mosaico("dtm", VX0, VX1, VN0, VN1)))
 edi1 = ndi.binary_dilation(edi.reshape(VH, 2, VW, 2).any((1, 3)), iterations=1); mur1 = murm.reshape(VH, 2, VW, 2).any((1, 3)); acq1 = acqua
 str1 = strada.reshape(VH, 2, VW, 2).mean((1, 3)) > .5; ver1 = verde[::2, ::2]
-veg = (nd > 2.2) & ~edi1 & ~acq1; veg = ndi.binary_opening(veg, iterations=1)
+cor1 = ras([LineString(l).buffer(5.5) for l in ([(-192, -531), (-96, -578)], [(-98, -580), (-94, -560)], [(-231, -626), (-246, -662)])]).astype(bool).reshape(VH, 2, VW, 2).any((1, 3))      # il Corridoio Vasariano non e' un albero
+veg = (nd > 2.2) & ~edi1 & ~acq1 & ~cor1; veg = ndi.binary_opening(veg, iterations=1)
 gy, gx = np.gradient(dtm); pend = ndi.gaussian_filter(np.hypot(gx, gy), 3)
 libero = ~edi1 & ~str1 & ~acq1
 lontano = ndi.distance_transform_edt(~str1) > 7
 rad = ndi.gaussian_filter(veg.astype(np.float32), 5)
+NDV = ndi.gaussian_filter(np.load(f"{CACHE}/ndvi.npz")["v"], 1.0); veg &= ndi.maximum_filter(NDV, 5) > .06      # l'infrarosso scarta le chiome finte: impalcature, cavi, cavalcavia
 terra = libero & (ver1 == 0) & (lontano | (pend > .16)) & ((rad > .12) | (pend > .10) | (ndi.uniform_filter(ndi.binary_dilation(edi1, iterations=2).astype(np.float32), 61) < .22))
+citt = (np.arange(VW)[None] + VX0 > -1050) & (np.arange(VW)[None] + VX0 < 700) & (VN1 - np.arange(VH)[:, None] < 560) & (VN1 - np.arange(VH)[:, None] > -760); terra &= ~(citt & (dtm > 46.2) & (dtm < 60) & (rad < .45))      # nel centro lastricato niente erba inventata lungo i muri
+terra &= (ndi.maximum_filter(NDV, 3) > .07) & ((NDV > .27) | ~ndi.binary_dilation(str1, iterations=6))      # erba solo dove l'infrarosso la vede
 bordi = (tc["m"] & ~acq1)                                      # rive e barre dell'Arno
-gr = np.where(ver1 > 0, ver1, np.where(terra, 7, 0)).astype(np.uint8); gr[bordi] = 8; gr[str1 | edi1 & (ver1 == 0)] = 0
+gr = np.where(ver1 > 0, ver1, np.where(terra, 7, 0)).astype(np.uint8); gr[bordi] = 8; gr[str1 | edi1 & (ver1 == 0)] = 0; gr[(ndi.gaussian_filter(np.hypot(gx, gy), 1) > .48) & str1 & ~edi1 & ~acq1 & (ndi.maximum_filter(NDV, 11) > .10) & (ndi.uniform_filter(edi1.astype(np.float32), 9) < .15)] = 7      # scarpate dentro le piazze: siepi e terra, non lastricato in salita
 log("verde totale", (gr > 0).sum())
 # ---- distanze con segno
 def sdf(m, k): return (ndi.distance_transform_edt(m) - ndi.distance_transform_edt(~m)) / k

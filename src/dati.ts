@@ -18,10 +18,11 @@ export function pacco(nome: string): Promise<Pacco> {
   const w = squadra(); return new Promise((ok, no) => { attesa.set(++id, [ok, no]); w[giro++ % w.length].postMessage([id, BASE + nome]) })
 }
 /** immagine a strisce verticali -> un blocco di pixel per livello, decodificata nel Worker (alfa intatto) */
-export function livelli(nome: string, h: number): Promise<Uint8Array[]> {
-  const w = squadra(); return new Promise((ok, no) => { attesa.set(++id, [p => ok(p.a.l), no]); w[giro++ % w.length].postMessage([id, BASE + nome, h]) })
+export function livelli(nome: string, h: number, l = 0): Promise<Uint8Array[]> {
+  const w = squadra(); return new Promise((ok, no) => { attesa.set(++id, [p => ok(p.a.l), no]); w[giro++ % w.length].postMessage([id, BASE + nome, h, l]) })
 }
-export async function immagine(nome: string): Promise<ImageBitmap> {
+export async function immagine(nome: string, meta = false): Promise<ImageBitmap> {
   const r = await fetch(BASE + nome); if (!r.ok) throw new Error(r.status + ' ' + nome)
-  return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
+  const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); if (!meta) return b
+  const p = await createImageBitmap(b, { resizeWidth: b.width >> 1, resizeHeight: b.height >> 1, resizeQuality: 'medium' }); b.close(); return p
 }

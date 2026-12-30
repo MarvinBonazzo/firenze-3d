@@ -93,7 +93,7 @@ export class Resa {
   private occhio(cam: T.PerspectiveCamera, dir: T.Vector3, alto: number) {
     if (this.giro % 24 === 0 && !this.leggo && alto < 25) {
       const a = U.uArea.value as T.Vector4, x = cam.position.x + dir.x * 9, z = cam.position.z + dir.z * 9; this.mA.uniforms.p.value.set((x - a.x) / a.z, (z + a.y) / a.w); this.quad.material = this.mA; this.R.setRenderTarget(this.ada); this.R.render(this.qs, this.qc)
-      const b = new Uint8Array(4); this.leggo = true; this.R.readRenderTargetPixelsAsync(this.ada, 0, 0, 1, 1, b).then(() => { this.leggo = false; this.adaT = 1 + 1.25 * (1 - T.MathUtils.smoothstep(b[0] / 255, .18, .70)) }).catch(() => { this.leggo = false })
+      const b = new Uint8Array(4); this.leggo = true; this.R.readRenderTargetPixelsAsync(this.ada, 0, 0, 1, 1, b).then(() => { this.leggo = false; this.adaT = 1 + 1.6 * (1 - T.MathUtils.smoothstep(b[0] / 255, .18, .70)) }).catch(() => { this.leggo = false })
     } else if (alto >= 25) this.adaT = 1
     this.adaV += (this.adaT - this.adaV) * .035; U.uAda.value = 1 + (this.adaV - 1) * (1 - .75 * U.uNotte.value)
   }

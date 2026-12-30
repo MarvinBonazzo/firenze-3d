@@ -50,7 +50,7 @@ void main(){int m;istanza(vP,vN,m);vC=aC.rgb;vM=m;vA=iA;vB=iB;vI=vec2(iS.z,iS.w)
   gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`
 const FOGLIA = /* glsl */`
 uniform sampler2DArray tFog;
-vec4 foglia(vec2 l){float k=floor(l.x*.5+.001);vec2 q=l-k*2.;vec4 f=texture(tFog,vec3(q.x,1.-q.y,k));vec2 z=fwidth(q)*512.;float lv=max(0.,log2(max(min(z.x,z.y),1.)));vec2 b=min(q,1.-q);f.a*=(1.+.16*min(lv,3.))*smoothstep(.004,.018+.006*lv,min(b.x,b.y));return f;}   // da lontano le foglie non devono diradarsi`
+vec4 foglia(vec2 l){float k=floor(l.x*.5+.001);vec2 q=l-k*2.;float r=k>.5&&k<2.5?2.:1.;vec2 dx=dFdx(q)*r,dy=dFdy(q)*r;q=fract(q*r);vec4 f=textureGrad(tFog,vec3(q.x,1.-q.y,k),vec2(dx.x,-dx.y),vec2(dy.x,-dy.y));vec2 z=(abs(dx)+abs(dy))*512.;float lv=max(0.,log2(max(min(z.x,z.y),1.)));vec2 b=min(q,1.-q);f.a*=(1.+.16*min(lv,3.))*smoothstep(.004,.018+.006*lv,min(b.x,b.y));return f;}   // da lontano le foglie non devono diradarsi`
 export const FS = /* glsl */`
 in vec3 vP;in vec3 vN;in vec3 vC;in vec2 vL;flat in int vM;flat in vec4 vA;flat in vec4 vB;flat in vec2 vI;uniform vec2 uFade;uniform sampler2DArray tMat;
 ` + '#ifdef FOGLIE\n' + FOGLIA + '\n#endif\n' + /* glsl */`
@@ -60,7 +60,7 @@ void main(){taglia(vP);vec3 N=normalize(vN);float d=length(vP-uCam);
 #ifdef FOGLIE
   if(vM==8){vec4 f=foglia(vL);vec3 V=normalize(uCam-vP);f.a*=smoothstep(.10,.55,abs(dot(V,normalize(cross(dFdx(vP),dFdy(vP))))));if(f.a<.42)discard;float in_=vC.r;c=lin(f.rgb)*vA.rgb*vec3(1.05,1.,.86);c=mix(c,vec3(dot(c,vec3(.3,.6,.1))),.24)*1.0;ao=mix(.30,1.,in_)*clamp(N.y*.25+.82,.5,1.);
     float con=max(dot(-V,uSole),0.);tras=c*vec3(1.05,1.10,.50)*(.10+.50*con*con)*in_;}
-  else{if(!gl_FrontFacing)N=-N;vec2 q=vec2(atan(N.x,N.z)*.32,vP.y*.55);vec4 m=texture(tMat,vec3(q,15.));c=lin(m.rgb)*mix(vec3(1.),c/max(dot(c,vec3(.33)),.01),.5)*1.1;}
+  else{if(!gl_FrontFacing)N=-N;vec2 q=vec2(atan(N.x,N.z)*.32,vP.y*.55);vec4 m=texture(tMat,vec3(q,15.));c=lin(m.rgb)*mix(vec3(1.),c/max(dot(c,vec3(.33)),.01),.35)*.85;c=mix(c,vec3(dot(c,vec3(.3,.6,.1))),.45);}
 #else
   if(!gl_FrontFacing)N=-N;
   if(vM==1)c*=lin(vA.rgb);else if(vM==2)c*=lin(vB.rgb);
@@ -84,7 +84,11 @@ void main(){taglia(vP);vec3 N=normalize(vN);float d=length(vP-uCam);
   if(vM==1){sp=.55;ru=.25;}
 #endif
 #endif
-  vec3 L=illumina(c,N,vP,ru,ao,sp)+em;if(tras.g>0.)L+=tras*uSoleC*ombraS(vP+uSole*.25,uSole);
+  vec3 L=illumina(c,N,vP,ru,ao,sp)+em;
+#ifdef VERNICE
+  if(vM==1||vM==4){vec3 V=normalize(uCam-vP);float b=pow(1.-max(dot(N,V),0.),4.);L+=dintorni(reflect(-V,N),.6)*(vM==4?.10+.75*b:.045+.55*b);}      // lucido della carrozzeria e dei vetri
+#endif
+if(tras.g>0.)L+=tras*uSoleC*ombraS(vP+uSole*.25,uSole);
 #ifdef STICK
   {vec3 V=normalize(uCam-vP);float b=pow(1.-max(dot(N,V),0.),2.5);L+=dintorni(reflect(-V,N),.7)*(.05+.30*b)+vec3(1.,.72,.42)*uLumi*b*.10;}      // un filo di luce sul bordo: si distingue anche di notte
 #endif

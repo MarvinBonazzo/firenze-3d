@@ -36,3 +36,8 @@ for i, s in enumerate(ndi.find_objects(L)):
     z = np.where(L[s] == i + 1, D[s], 0); A[f'z{i}'] = (np.round(z * 50).astype(np.uint16), 'dds'); M.append([VX0 + s[1].start, VN1 - s[0].start, z.shape[1], z.shape[0]])
 scrivi(f'{PUB}/impalcati.fz', A, {'r': M}); print(len(M), 'impalcati')
 print({n: os.path.getsize(f'{PUB}/{n}') for n in ('indice.json', 'collisioni.fz')})
+# terreno disegnato, con lo scalino netto ai piedi dei muri
+from comune import cache, VW, VH; from scalini import terreno_netto
+LIV = (45.82, 41.60, 36.82)      # come in 03_terreno.py
+t, sel = terreno_netto()
+n = scrivi(f'{PUB}/terreno.fz', {'h': (np.round(t / .05).astype(np.uint16), 'dds')}, {'x0': VX0, 'n1': VN1, 'w': VW, 'h': VH, 'p': 1, 's': .05, 'liv': LIV}); print('terreno', round(n / 1e6, 2), 'MB; celle corrette', int(sel.sum()))

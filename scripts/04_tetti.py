@@ -12,6 +12,8 @@ from rasterio import features
 from rasterio.transform import from_origin
 warnings.filterwarnings("ignore")
 
+# Corridoio Vasariano e i suoi cavalcavia: in OSM sono blocchi pieni appoggiati su strade e ponte; li modella 11_monumenti.py
+FUORI = {21744598, 21744599, 21744600, 21744601, 1394832044, 1570365121, 2302811}
 def sagome(files):
     """[(id, tags, Polygon)] da OSM"""
     out, visti = [], set()
@@ -20,7 +22,7 @@ def sagome(files):
         except FileNotFoundError: print("manca", f); continue
         for e in E:
             t = e.get("tags", {})
-            if "building" not in t or (e["type"], e["id"]) in visti: continue
+            if "building" not in t or (e["type"], e["id"]) in visti or e["id"] in FUORI: continue
             visti.add((e["type"], e["id"]))
             if t.get("location") == "underground" or t["building"] in ("no", "roof") and t.get("layer", "0") < "0": continue
             if e["type"] == "way":

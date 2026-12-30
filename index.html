@@ -12,10 +12,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f6efe2;color:#2a221c;
 #tela{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none;outline:none}
 #attesa{position:fixed;inset:0;z-index:50;background:#f6efe2;display:flex;flex-direction:column;justify-content:flex-end;transition:opacity .9s,visibility .9s}
 #attesa.via{opacity:0;visibility:hidden}
-#attesa .t{padding:0 clamp(24px,7vw,96px) clamp(20px,5vh,56px)}
+#attesa .t{text-align:center;padding:0 clamp(24px,7vw,96px) clamp(20px,5vh,56px)}
 #attesa h1{font:600 clamp(44px,9vw,120px)/.95 "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;margin:0 0 .3em;letter-spacing:-.015em}
-#attesa p{margin:0 0 14px;font-size:16px;max-width:44ch;line-height:1.5}
-#attesa .b{height:3px;background:#e0d2ba;max-width:420px}#attesa .b i{display:block;height:100%;width:0;background:#b4532a;transition:width .3s}
+#attesa p{margin:0 0 14px;font-size:16px;max-width:44ch;line-height:1.5;margin-inline:auto}
+#attesa .b{font-weight:600;color:#b4532a;font-variant-numeric:tabular-nums}
 #attesa svg{display:block;width:100%;height:auto;max-height:52vh;flex:none}
 #attesa button{font:inherit;font-weight:600;border:0;background:#24463a;color:#fff;padding:12px 20px;border-radius:6px;cursor:pointer;margin-top:6px}
 </style>
@@ -24,7 +24,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f6efe2;color:#2a221c;
 <canvas id="tela" tabindex="0" aria-label="Firenze in 3D"></canvas>
 <div id="ui"></div>
 <div id="attesa" role="status">
-  <div class="t"><h1>Firenze 3D</h1><p id="attesa-t">Preparo la città</p><div class="b"><i id="attesa-b"></i></div></div>
+  <div class="t"><h1>Firenze 3D</h1><p><span id="attesa-t">Preparo la città</span> <span class="b" id="attesa-b"></span></p></div>
   <svg viewBox="0 0 1200 330" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <path fill="#d9c7a6" d="M0 210c120-40 210-62 330-52s170-34 300-40 190 34 310 20 170-30 260-16v208H0z"/>
     <g fill="#b4532a"><path d="M690 176c4-62 40-104 92-112 52 8 88 50 92 112z"/><path d="M0 246h86v-14h70v12h92v-18h64v16h96v-12h60v14h88v-10h124v10h84v-10h112v14h70v-16h84v14h110v-12h60v98H0z"/></g>

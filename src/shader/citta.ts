@@ -1,3 +1,5 @@
+import { FACCIATE } from './facciate'
+import { MONFOTO } from './monfoto'
 // Un solo materiale per tutta l'architettura: facciate fiorentine, tetti, gronde, monumenti.
 export const VS = /* glsl */`
 in vec3 position;in vec3 normal;in vec2 uv;in uvec4 aA,aB,aC;
@@ -7,7 +9,9 @@ export const VS_OMBRA = /* glsl */`
 in vec3 position;void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}`
 export const FS = /* glsl */`
 in vec3 vP;in vec3 vN;in vec2 vU;flat in uvec4 vA,vB,vC;
-uniform sampler2DArray tMat,tNor,tFin,tFinM,tFinN;
+${FACCIATE}
+${MONFOTO}
+uniform sampler2DArray tMat,tNor,tFin,tFinM,tFinN,tFac,tFacN,tMon;uniform sampler2D tOrto;
 const vec3 INT[16]=vec3[16](vec3(.87,.77,.57),vec3(.89,.81,.64),vec3(.83,.70,.49),vec3(.91,.86,.74),vec3(.85,.75,.58),vec3(.80,.67,.49),vec3(.90,.87,.79),vec3(.82,.78,.69),vec3(.88,.75,.53),vec3(.78,.74,.66),vec3(.88,.79,.68),vec3(.84,.71,.53),vec3(.92,.89,.82),vec3(.80,.66,.55),vec3(.85,.81,.73),vec3(.89,.76,.52));
 // varianti: TIPO 0 case, 1 monumenti e ponti; LONTANO senza grana ne' rilievo (da piu' di ~150 m non si vedrebbero); LEGGERO per i dispositivi deboli
 #if defined(RIFL)||defined(LONTANO)
@@ -21,6 +25,7 @@ vec3 Nm(float l,vec2 u,vec2 dx,vec2 dy){if(!VICINO||gPx>.12)return vec3(0.,0.,1.
 float zona(vec2 p,vec2 c,vec2 a,vec2 r){p-=c;vec2 q=abs(vec2(dot(p,a),dot(p,vec2(-a.y,a.x)))/r);return step(max(q.x,q.y),1.);}
 // altezza dal muro, in metri, degli elementi di una finestra: davanzali e persiane sporgono, i vetri rientrano
 float hF(vec2 t,float e,float l){vec2 q=clamp(t,0.,1.);float h=(textureLod(tFinN,vec3(t,e),l).b-.5)*.64;return q==t?h:0.;}
+float hP(vec2 t,float e,float l){return (textureLod(tFacN,vec3(clamp(t,.002,.998),e),l).b-.5)*.64;}
 // interno di un negozio visto dal vetro: una stanza finta con scaffali, pavimento e faretti
 vec3 stanza(vec2 p,vec3 r,vec2 L,float se,float px){
   float D=2.6+2.2*h11(se);vec3 b=vec3(((r.x>0.?.5:-.5)*L.x-p.x)/(abs(r.x)<.001?.001:r.x),((r.y>0.?L.y:0.)-p.y)/(abs(r.y)<.001?.001:r.y),D/max(r.z,.05));float t=min(abs(b.x),min(abs(b.y),b.z));vec3 q=vec3(p,0.)+r*t;
@@ -29,11 +34,18 @@ vec3 stanza(vec2 p,vec3 r,vec2 L,float se,float px){
   else{vec2 w=(t==b.z?q.xy:q.zy)+vec2(9.,0.);vec2 g=w/vec2(.36+.3*h11(se+4.),.40),i=floor(g),f=fract(g);float r1=h21(i+se*17.),r2=h21(i*1.7+se*5.);c=mu*(.55+.25*(1.-q.y/L.y));
     float sc=smoothstep(.12,.03,px);if(q.y<L.y*.74){c=mix(c,mix(vec3(.62,.30,.18),mix(vec3(.75,.68,.50),mix(vec3(.18,.28,.34),vec3(.30,.36,.18),step(.75,r2)),step(.5,r2)),step(.25,r2))*(.5+.8*r1),sc*step(.22,r1)*step(abs(f.x-.5),.38)*step(f.y,.35+.5*r2)*step(.07,f.y));c*=mix(1.,.45,sc*step(f.y,.07));}}
   return c*(1.15-.55*q.z/D);}
+#ifdef NASCE
+uniform float uNasce;
+#endif
 void main(){
+#ifdef NASCE
+  if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>uNasce)discard;
+#endif
 #ifdef RIFL
   taglia(vP);
 #endif
-  int k=int(vA.x);vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;
+  int k=int(vA.x);if(k==16&&(gl_FrontFacing?vN.y:-vN.y)<-.3)k=22;                    // il rovescio di un tetto e' un soffitto, non altre tegole
+  vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;
   vec2 u=vU,dx=dFdx(u),dy=dFdy(u);float px=max(length(dx),length(dy)),sm=float(vA.y),dist=length(uCam-vP);gPx=px;
   float vic=VICINO?smoothstep(.16,.08,gPx):0.;                                                  // da lontano la grana non si vede: niente letture inutili
   vec3 a=vec3(.5),em=vec3(0.),nt=vec3(0.,0.,1.);float ru=.92,ao=1.,sp=0.,flood=0.,hf=20.,rn=.8;
@@ -44,8 +56,42 @@ void main(){
   if(k<=6){
     float bw=max(float(vA.z)/20.,.5),hp=max(float(vA.w)/40.,1.),h0=float(vB.z)/30.;int nb=int(vB.x),nf=int(vB.y),co=int(vB.w),fl=int(vC.w);bool corte=(fl&1)==1;
     float s=u.x,y=u.y,ht=h0+hp*float(max(nf-1,0)),eta=h11(sm+60.);vec3 sl=vec3(dot(uSole,Tg),dot(uSole,Bt),max(dot(uSole,N),.12));
-    vec3 col=lin(INT[co&15]);col*=vec3(1.)+(vec3(h11(sm+1.),h11(sm+2.),h11(sm+3.))-.5)*vec3(.18,.16,.13);col=mix(vec3(dot(col,vec3(.3,.6,.1))),col,.78);
-    if(k==1)col=mix(col,lin(vec3(.88,.82,.70)),.55);if(k==4)col=mix(col,lin(vec3(.86,.83,.76)),.5);if(k==5)col=mix(col,lin(vec3(.78,.71,.59)),.45)*.93;if(corte)col=mix(col,lin(vec3(.87,.81,.70)),.4);
+    // facciate fotografate: ogni palazzo prende una casa vera di via dei Servi, campata per campata e piano per piano
+    int Lf=int(h11(sm+17.)*float(NFAC));if(k==1){int q=int(h11(sm+17.)*6.);Lf=q==0?5:(q==1?4:(q==2?8:(q==3?11:(q==4?0:1))));}
+    float bfo=s/bw;int ibo=clamp(int(floor(bfo)),0,max(nb-1,0)),fo=y<h0?0:min(1+int(floor((y-h0)/hp)),nf-1);bool diFoto=(k==0||k==1||k==3)&&nb>0;
+    vec3 Tf=lin(INT[co&15])*(vec3(1.)+(vec3(h11(sm+1.),h11(sm+2.),h11(sm+3.))-.5)*vec3(.16,.12,.14))/mFac[Lf];Tf/=dot(Tf,vec3(.3,.6,.1));Tf=mix(vec3(1.),Tf,.5)*(.80+.34*h11(sm+8.));
+    bool foto=diFoto&&y<ht&&y>-.05&&s>-.02&&s<bw*float(nb)+.02&&!(fo==0&&corte);
+    bool bot=foto&&fo==0&&((int(vC.x)|(int(vC.y)<<8))>>(ibo&15)&1)==1;ivec2 bn=lNeg[int(h21(vec2(float(ibo)*3.7,sm))*float(NNEG))%NNEG];if(bot){Tf*=mFac[Lf]/mFac[bn.x];Lf=bn.x;}      // dove c'e' un negozio vero la campata prende una vetrina fotografata
+    if(foto){
+      int nbp=nFac[Lf].x,nfp=nFac[Lf].y;bool mi;int bp;if(nb<=nbp){mi=h11(sm+6.)<.5;bp=mi?nbp-1-ibo:ibo;}else{int j=(ibo+int(h11(sm+5.)*float(2*nbp)))%(2*nbp);mi=j>=nbp;bp=mi?2*nbp-1-j:j;}if(bot){bp=bn.y;mi=h21(vec2(sm,float(ibo)))<.5;}
+      int fp=fo==0?0:(fo==nf-1?nfp-1:1+(fo-1)%max(nfp-2,1));float xl=clamp(bfo-float(ibo),0.,1.),fh=fo==0?h0:hp,y0=fo==0?0.:h0+float(fo-1)*hp;if(mi)xl=1.-xl;
+      float u0=uFac[Lf*6+bp],u1=uFac[Lf*6+bp+1],v0=vFac[Lf*6+fp],v1=vFac[Lf*6+fp+1];vec2 sg=min(vec2(u1-u0,v1-v0)/vec2(bw,fh),1.15);float lw=bw*sg.x;
+      vec2 pm=vec2(clamp(cFac[Lf*5+bp],u0+lw*.5,u1-lw*.5)+(xl-.5)*lw,v0+max(y-y0,0.)*sg.y),D=dFac[Lf];if(mi)sg.x=-sg.x;vec2 kd=vec2(sg.x,-sg.y)/D;float E=float(Lf);
+      vec2 t=vec2(pm.x/D.x,1.-pm.y/D.y),tx=dx*kd,ty=dy*kd;vec3 V=normalize(uCam-vP);float hz=0.,la=0.,hs=h21(vec2(float(ibo)+sm*7.,float(fo)*3.+sm));
+#ifndef LEGGERO
+      if(VICINO&&gPx<.05){
+        vec2 z=vec2(textureSize(tFacN,0).xy);float lf=max(0.,.5*log2(max(min(dot(tx*z,tx*z),dot(ty*z,ty*z)),1e-6))+.5);vec2 dv=vec2(dot(V,Tg),dot(V,Bt))/max(dot(V,N),.24)*kd;hz=hP(t,E,lf);
+        if(gPx<.02){vec2 q=t+dv*.10;if(hP(q,E,lf)>.075){t=q;hz=.10;}else if(hz<-.045){q=t+dv*hz;float h2=hP(q,E,lf);if(h2>-.03)la=1.;t=q;}}
+        if(uNotte<.6&&dot(uSole,N)>.02&&alSole(vP,N)){vec2 sd=sl.xy/sl.z*kd;float li=.23-hz;for(int i=1;i<=4;i++){float dz=li*(float(i)-.4)*.25;gOmb*=1.-smoothstep(.0,.025,hP(t+sd*dz,E,lf)-hz-dz-.004);}}
+      }
+#endif
+      vec4 F=textureGrad(tFac,vec3(clamp(t,.001,.999),E),tx,ty);vec3 fc=lin(F.rgb);float lu=dot(fc,vec3(.3,.6,.1));fc*=mix(vec3(1.),Tf,smoothstep(.03,.20,lu));fc*=.92+.16*vn(vec2(s*.33+sm*3.,y*.4+sm));
+      rn=1.;if(VICINO&&px<.05){vec3 q=textureGrad(tFacN,vec3(t,E),tx,ty).xyz;vec2 n=q.xy*2.-1.;if(mi)n.x=-n.x;nt=vec3(n,sqrt(max(1.-dot(n,n),.05)));}
+      if(VICINO&&vic>0.){vec4 m=M(0.,u*.55+sm*.13,dx*.55,dy*.55);fc*=mix(1.,clamp(m.r*2.,.45,1.55),.42*vic);vec3 n2=Nm(0.,u*.55+sm*.13,dx*.55,dy*.55);nt.xy+=n2.xy*.45*vic;}
+      if(la>.5){fc*=.62;F.a=0.;}
+      a=min(fc*1.22,vec3(.86));ao*=.86+.14*smoothstep(0.,1.,y);
+      float me=h11(sm+50.)*.36+.24;if(fo==0)me*=.35;float acc=mix(step(hs*.999,me),me,smoothstep(.35,1.1,px/bw)),gl=F.a;vec3 tc=mix(vec3(1.,.50,.17),vec3(1.,.70,.38),h21(vec2(hs*97.,sm)));if(h21(vec2(sm,hs*31.))<.06)tc=vec3(.65,.80,1.);
+      if(gl>.02){
+        vec2 pw=vec2((pm.x-cFac[Lf*5+bp]),y-y0),pn=floor(pw*vec2(2.2,1.7));vec2 tl=(h22(pn+hs*91.+sm)-.5)*.05+(vec2(vn(pw*2.3+sm),vn(pw.yx*2.1+sm+7.))-.5)*.03;vec3 Ng=normalize(N+Tg*tl.x+Bt*tl.y);
+        float cv=.6;if(bordoA(vP.xz)>1.)cv=mix(textureLod(tLuce,uvA(vP.xz+N.xz*1.6),0.).g,1.,clamp(y/30.,0.,1.));float fr=.07+.93*pow(1.-max(dot(V,Ng),0.),5.);vec3 ri=dintorni(reflect(-V,Ng),cv);ri=mix(ri,vec3(dot(ri,vec3(.3,.6,.1))),.45);
+        float pie=.72+.28*sin(pw.x*62.+sin(pw.y*2.+hs*9.)*1.5),cu=h11(hs*13.+sm)<.55?smoothstep(.10,.18,abs(pw.x)-.30*h11(hs*41.)):0.;vec3 inn=a*.55*(uZen*.10+uOriz*.10)*4.+lin(vec3(.80,.74,.62))*pie*.30*cu*(uZen*.10+uOriz*.10);
+        inn+=tc*acc*(.62+.30*vn(pw*5.+hs*9.))*uLumi*.50*mix(1.,pie*1.1,cu)*(1.+.9*smoothstep(150.,900.,dist))*(.6+.8*h11(hs*77.));a*=1.-gl;em+=(inn*(1.-fr)+ri*fr*(1.-.45*uLumi))*gl;}
+      else if(uLumi>0.&&hz<-.02&&fo>0)em+=tc*acc*a*.16*uLumi;
+      if(bot&&uLumi>0.){float v=smoothstep(.40,.34,abs(pm.x-cFac[Lf*5+bp])/lw)*smoothstep(3.3,2.9,y)*smoothstep(.25,.6,y);em+=(a*2.2+.035)*v*mix(vec3(1.,.72,.42),vec3(1.,.90,.74),h21(vec2(sm+5.,float(ibo))))*uLumi*(.55+.5*h21(vec2(float(ibo),sm+2.)));}
+      ru=.9;
+    }else{
+    vec3 col=lin(INT[co&15]);if(k==5)col=mix(col,vec3(.62,.50,.33),.45);col*=vec3(1.)+(vec3(h11(sm+1.),h11(sm+2.),h11(sm+3.))-.5)*vec3(.18,.16,.13);col=mix(vec3(dot(col,vec3(.3,.6,.1))),col,.78);
+    if(k==1)col=mix(col,lin(vec3(.88,.82,.70)),.55);if(k==4)col=mix(col,lin(vec3(.86,.83,.76)),.5);if(k==5)col=mix(col,lin(vec3(.78,.71,.59)),.45)*.93;if(corte)col=mix(col,lin(vec3(.87,.81,.70)),.4);if(diFoto)col=mFac[Lf]*Tf*1.12;
     // intonaco vero: grana, velature larghe, umidita' in basso, colature, zone scrostate nelle case vecchie
     vec4 m=vec4(.5),mg=vec4(.245,.746,.512,1.);if(VICINO&&vic>0.){m=mix(m,M(0.,u*.4+sm*.13,dx*.4,dy*.4),vic);mg=mix(mg,M(14.,u*.17+vec2(sm*.71,sm*.37),dx*.17,dy*.17),vic);}float big=M(0.,u.yx*.071+sm*.37,dx.yx*.071,dy.yx*.071).r*2.,col1=vn(vec2(s*1.9+sm,y*.22)),col2=vn(vec2(s*.33+sm*3.,y*.4+sm));
     float gr=clamp(m.r*2.,.3,1.7),basso=smoothstep(2.4,0.,y),alto=smoothstep(1.8,0.,ht-y);
@@ -142,13 +188,15 @@ void main(){
       }
     }
     if(k==6){float c0=smoothstep(.2,0.,abs(fract(u.y/7.)-.5)*7.-.1);a=mix(a,ser*1.2,c0*.35);}
+    }
   }else
 #endif
   if(k==16||k==48){                                                          // coppi fotografati: ogni tetto ha eta', sole e licheni suoi
     float kk=.285,vv=h11(sm*1.3+float(vB.w)),v2=h11(sm*.7+float(vB.w)+3.);vec2 q=u*kk+vec2(sm*.37,sm*.11);vec4 m=M(3.,q,dx*kk,dy*kk);float big=vn(u*vec2(.9,.22)+sm),me=vn(vP.xz*.55+sm);
     a=lin(m.rgb);a=mix(a,vec3(dot(a,vec3(.3,.6,.1)))*vec3(1.18,1.,.84),.18+.34*v2);a*=mix(vec3(1.06,.95,.84),vec3(.92,1.,1.02),vv)*(k==48?vec3(1.02,.92,.86):vec3(1.))*1.02;
     a*=(.76+.40*vn(u*vec2(.35,.9)+sm*3.))*(.80+.36*g2)*(.84+.32*h11(float(vB.w)+3.))*(.88+.24*big);
-    a=mix(a,lin(vec3(.50,.47,.38))*(.5+.6*m.g),smoothstep(.55,.92,me*.55+big*.30+g2*.25)*(.25+.45*v2));                       // licheni e polvere
+    if(bordoA(vP.xz)>1.){vec3 o=aerea(texture(tOrto,uvA(vP.xz)).rgb);vec3 gx=a/vec3(.22,.125,.082);a=mix(a,o*vec3(.72,.70,.60)*mix(vec3(1.),gx,.62),.80);}                 // il colore vero di quel tetto, dalla foto aerea
+    a=mix(a,lin(vec3(.50,.47,.38))*(.5+.6*m.g),smoothstep(.55,.92,me*.55+big*.30+g2*.25)*(.10+.25*v2));                       // licheni e polvere
     ru=.9;rn=1.;nt=Nm(3.,q,dx*kk,dy*kk);float lo=smoothstep(.05,.20,px);nt=normalize(mix(nt,vec3(0.,0.,1.),.45*lo));ao*=mix(1.,.86,lo);gCav=mix(gCav,1.,lo);
     if(px>.05){float ri=fract(u.x*2.4);a*=1.-.16*smoothstep(.30,.12,px)*smoothstep(.25,.5,abs(ri-.5));}
   }else if(k==17){a=mix(vec3(.30,.27,.235),vec3(.33,.20,.14),step(.55,h11(sm+4.)))*(.75+.35*g1+.2*g2);
@@ -162,20 +210,15 @@ void main(){
     flood=float(vC.x)/255.;hf=max(float(vC.y)*.5,1.);float ti=float(vB.w)/255.;
     if(k==32||k==45){vec4 m=M(6.,u*.25,dx*.25,dy*.25);a=lin(vec3(.88,.85,.78))*pow(m.r*1.25,1.5)*(.84+.22*g1);a*=mix(vec3(1.),vec3(.70,.68,.64),smoothstep(.5,.9,vn(vec2(u.x*1.3,u.y*.2)))*.55);nt=Nm(6.,u*.25,dx*.25,dy*.25);ru=.55;sp=.16;if(k==45&&vB.w>0u){a=lin(vec3(.27,.33,.27))*(.6+.6*g1);sp=.4;ru=.45;}}
     else if(k==33){                                                                // marmi bianchi, verdi e rosa
-      vec2 c=vec2(max(float(vA.z)/20.,.4),max(float(vA.w)/20.,.4));vec2 q=u/c,f=abs(fract(q)-.5)*c;vec2 e=c*.5-f;float d=min(e.x,e.y),w=px*.8+.01;
-      vec4 m=M(6.,u*.27,dx*.27,dy*.27),mv=M(6.,u.yx*.09+3.,dx.yx*.09,dy.yx*.09);float la=h21(floor(q)+7.);
-      // bianco di Carrara ingiallito, verde di Prato, rosa di Maremma: ogni lastra un po' diversa
-      vec3 bi=lin(mix(vec3(.90,.87,.80),vec3(.83,.79,.70),la*.7))*pow(m.r*1.25,1.6)*mix(1.,mv.r*1.25,.6),ve=lin(vec3(.23,.27,.245))*(.6+.9*m.r*mv.r)*(.8+.5*la),ro=lin(vec3(.74,.55,.47))*(.55+.55*m.r);
-      float mi=min(c.x,c.y),gs=clamp(mi*.040,.018,.085);float b1=smoothstep(gs-w,gs+w,d),b2=smoothstep(gs*2.6-w,gs*2.6+w,d),b3=smoothstep(gs*3.15-w,gs*3.15+w,d);
-      a=mix(ve,bi,b1);a=mix(a,(int(floor(q.y)+floor(q.x))&1)==1?ro:ve,b2*(1.-b3)*.85);
-      float md=length(f)/mi;if(vC.z==1u)a=mix(a,ve,smoothstep(.02,.0,abs(md-.18)-.03)*smoothstep(.6,.2,px));
-      if(VICINO&&px<.03){vec2 jt=abs(fract(u/vec2(1.35,.72)+vec2(floor(u.y/.72)*.5,0.))-.5)*vec2(1.35,.72);float gi=min(.675-jt.x,.36-jt.y);a*=1.-.30*smoothstep(.008+px*.5,.002,gi)*b3;                    // giunti fra le lastre
-        nt=Nm(6.,u*.27,dx*.27,dy*.27);vec2 sg=sign(fract(q)-.5);float bo=smoothstep(.010,.0,abs(d-gs));nt.xy+=(e.x<e.y?vec2(sg.x,0.):vec2(0.,sg.y))*bo*.5;ao*=1.-.25*bo;}
-      vec3 me=bi*.74+ve*.17+ro*.09;a=mix(a,me,smoothstep(mi*.16,mi*.6,px));
+      vec2 c=vec2(max(float(vA.z)/20.,.4),max(float(vA.w)/20.,.4));vec2 q=u/c;
+      vec4 m=M(6.,u*.27,dx*.27,dy*.27);float la=h21(floor(q)+7.);
+      {vec4 R=rPoli[int(h21(floor(q)+3.)*3.99)];vec2 fr=clamp(fract(q),.004,.996);a=lin(textureGrad(tMon,vec3(R.xy+fr*R.zw,LPOLI),dx/c*R.zw,dy/c*R.zw).rgb)*(.86+.22*la);}      // specchiature vere, dalla foto del Campanile
+      if(VICINO&&px<.03){a*=mix(1.,clamp(m.r*1.25,.6,1.4),.5*smoothstep(.03,.008,px));nt=Nm(6.,u*.27,dx*.27,dy*.27);nt.xy*=.6;}
       a*=mix(vec3(1.),vec3(.66,.63,.58),smoothstep(.48,.88,vn(vec2(u.x*1.1+3.,u.y*.16)))*.50+.25*smoothstep(.5,.9,g2));ru=.5;sp=.20;}
     else if(k==34){vec4 m=M(9.,u*.3,dx*.3,dy*.3);a=lin(m.rgb)*vec3(1.02,1.,.96)*(.8+.3*g1);nt=Nm(9.,u*.3,dx*.3,dy*.3);a=mix(a,a*vec3(.7,.8,.55),smoothstep(.6,.9,g2)*.4);}
+    else if(k==35&&vC.z==1u){vec2 q=u/vec2(5.4,6.5),s=1.-2.*mod(floor(q),2.),f=clamp(fract(q),.004,.996);f=mix(1.-f,f,step(0.,s));vec2 e=rMuro.zw/vec2(5.4,6.5);a=lin(textureGrad(tMon,vec3(rMuro.xy+f*rMuro.zw,LMURO),dx*e,dy*e).rgb)*(.86+.25*g1);if(VICINO&&px<.03){vec4 m=M(2.,u*.34,dx*.34,dy*.34);a*=mix(1.,clamp(m.r*1.6,.6,1.4),.4*smoothstep(.03,.008,px));nt=Nm(2.,u*.34,dx*.34,dy*.34);nt.xy*=.6;}ru=.85;}      // pietraforte vera, dal fronte sulla piazza
     else if(k==35){float L=vC.z==1u?2.:1.;float kk=vC.z==1u?.34:.42;vec4 m=M(L,u*kk,dx*kk,dy*kk);a=lin(m.rgb);a=mix(a,vec3(dot(a,vec3(.3,.6,.1))),.20)*vec3(1.02,.98,.90)*(.80+.30*g2)*(.88+.24*g1);a*=mix(vec3(1.),vec3(.62,.60,.57),smoothstep(.5,.92,vn(vec2(u.x*.7,u.y*.13)))*.5);nt=Nm(L,u*kk,dx*kk,dy*kk);}
-    else if(k==36){vec4 m=M(13.,u*.3,dx*.3,dy*.3);a=lin(vec3(.58,.57,.53))*m.r*1.85*(.80+.32*g1);nt=Nm(14.,u*.3,dx*.3,dy*.3);nt.xy*=.5;ru=.75;}
+    else if(k==36){vec4 m=M(13.,u*.3,dx*.3,dy*.3);a=lin(vec3(.60,.585,.54))*pow(m.r*1.85,.55)*(.84+.24*g1);nt=Nm(14.,u*.3,dx*.3,dy*.3);nt.xy*=.5;ru=.75;}
     else if(k==37){vec4 m=M(10.,u*.45,dx*.45,dy*.45);a=lin(m.rgb)*vec3(1.05,.95,.85)*(.8+.3*g1);nt=Nm(10.,u*.45,dx*.45,dy*.45);}
     else if(k==38){a=lin(vec3(.66,.50,.27))*(.75+.4*vn(vP.xz*2.3+vP.y*3.));sp=1.;ru=.35;}
     else if(k==39){a=lin(vec3(.52,.56,.55))*(.8+.35*g1);sp=.35;ru=.5;}
@@ -196,6 +239,13 @@ void main(){
           float an=r1<.5?smoothstep(.026+w,.012,abs(length((fo-vec2(0.,.06))*vec2(1.,.75))-.17))*step(fo.y,.06):smoothstep(.34,.2,length(fract(fo*vec2(8.,11.))-.5))*step(.35,h21(floor(fo*vec2(8.,11.))+i))*step(d,.24);c=mix(c,au,an*smoothstep(.05,.01,px));}
         c=mix(c,vec3(.32,.30,.27),smoothstep(.02+w*.3,.01,abs(fract(g.y)-.02))*.6);c=mix(c,(ve+cu)*.5+vec3(.05,.03,.005),smoothstep(.03,.09,px));
         float fr=.06+.94*pow(1.-max(dot(V,N),0.),5.);a=vec3(.01);sp=.0;em+=c*mix(vec3(.62,.50,.36),vec3(1.05,.72,.38),uLumi)*(.75+.5*smoothstep(.0,1.,f.y+.5))*(1.-fr)+dintorni(reflect(-V,N),.35)*fr*(1.-.5*uLumi);}}
+    else if(k==59){                                                                // botteghe degli orafi, dalle foto vere: u in metri dentro il riquadro, vB = larghezza, altezza e livello
+      vec2 D=vec2(vB.xy)/20.,t=vec2(u.x/D.x,1.-u.y/D.y);float E=float(vB.z)+float(NFAC);vec4 f=textureGrad(tFac,vec3(clamp(t,.002,.998),E),dx/D*vec2(1.,-1.),dy/D*vec2(1.,-1.));a=lin(f.rgb)*1.05;
+      if(VICINO&&px<.05){vec2 n=textureGrad(tFacN,vec3(clamp(t,.002,.998),E),dx/D,dy/D).xy*2.-1.;nt=vec3(n,sqrt(max(1.-dot(n,n),.05)));vec4 m=M(0.,u*.6,dx*.6,dy*.6);a*=mix(1.,clamp(m.r*2.,.6,1.4),.3*smoothstep(.03,.006,px));}
+      em+=a*f.a*mix(.30,1.5,uLumi)*mix(vec3(1.),vec3(1.,.80,.55),uLumi);em+=a*uLumi*.10*vec3(1.,.75,.5);ru=.6;sp=.10;}
+    else if(k>=60){                                                                // fronti fotografati: la foto raddrizzata e' stesa sul modello, che le da' rilievo e ombre
+      int j=k-60;const int NM=pMon.length();if(vP.y>qMon[j].z&&j+1<NM&&abs(qMon[min(j+1,NM-1)].y-qMon[j].z)<.01)j++;else if(vP.y<qMon[j].y&&j>0&&abs(qMon[max(j-1,0)].z-qMon[j].y)<.01)j--;vec4 P=pMon[j],Q=qMon[j];vec2 w=vec2(dot(vec2(vP.x,-vP.z)-P.xy,P.zw)/Q.x,1.-(vP.y-Q.y)/(Q.z-Q.y));vec4 f=texture(tMon,vec3(clamp(w,.001,.999),Q.w));a=lin(f.rgb);
+      if(VICINO&&px<.03){vec4 m=M(6.,u*.5,dx*.5,dy*.5);a*=mix(1.,clamp(m.r*1.25,.6,1.4),.5*smoothstep(.03,.008,px));nt=Nm(6.,u*.5,dx*.5,dy*.5);nt.xy*=.6;}ru=.7;sp=.08;}
     else if(k==50){vec4 m=M(5.,u*.33,dx*.33,dy*.33);a=lin(m.rgb)*.8*(.85+.25*g1);}
     else if(k==47){float r=length(u);a=mix(vec3(.75,.72,.65),vec3(.05),smoothstep(.02,.0,abs(r-.9)-.05));em+=a*uLumi*.8;}
     else if(k==49){vec4 m=M(7.,vP.xz*.3,dFdx(vP.xz)*.3,dFdy(vP.xz)*.3);a=lin(m.rgb)*(.8+.4*g1);ru=1.;}

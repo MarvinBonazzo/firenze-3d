@@ -8,7 +8,7 @@ from PIL import Image
 t0 = time.time()
 AZ, EL = 236., 41.          # sole di un pomeriggio di inizio settembre (azimut da nord, altezza)
 def log(*a): print(round(time.time() - t0, 1), *a, flush=True)
-Z = np.load(f"{CACHE}/suolo_tmp.npz"); tc = cache("terreno"); g = tc["dtm"].astype(np.float32); acq = tc["acqua"]
+Z = np.load(f"{CACHE}/suolo_tmp.npz"); tc = cache("terreno"); g = __import__("scalini").terreno_netto()[0]; acq = tc["acqua"]
 dsm = mosaico("dsm", VX0, VX1, VN0, VN1); edi = Z["edi"].reshape(VH, 2, VW, 2).mean((1, 3)) > .4; veg = Z["veg"]; mur = Z["murm"].reshape(VH, 2, VW, 2).any((1, 3))
 H = g.copy(); H[edi] = np.maximum(g[edi], ndi.median_filter(dsm, 3)[edi]); v = veg & ~edi; H[v] = np.maximum(g[v], np.minimum(dsm[v], g[v] + 26))
 if os.path.exists(f"{CACHE}/alti.npz"):          # monumenti e ponti modellati a mano

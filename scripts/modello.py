@@ -5,7 +5,7 @@ import mapbox_earcut as earcut
 from shapely.geometry import Polygon
 from shapely.geometry.polygon import orient
 T5 = importlib.import_module("05_edifici")
-MARMO, POLI, PIETRA, CONCI, SERENA, MATTONE, ORO, PIOMBO, VETRATA, BUIO, INTON, LEGNO, LASTRE, STATUA, ACCESA, OROLOGIO, COPPI, PRATO = 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49
+MARMO, POLI, PIETRA, CONCI, SERENA, MATTONE, ORO, PIOMBO, VETRATA, BUIO, INTON, LEGNO, LASTRE, STATUA, ACCESA, OROLOGIO, COPPI, PRATO, BOTTEGA = 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 59
 R_ = np.radians
 
 def arco(w, h, n=10):              # apertura ad arco tondo (ribassato se non c'e' altezza): base al centro (0,0)
@@ -24,13 +24,13 @@ class Mo(T5.Mesh):
     def abc(s, m, w=None):
         b3 = s.w if w is None else w
         return (m, sum(map(ord, s.nome)) & 255, int(min(s.pan[0] * 20, 255)), int(min(s.pan[1] * 20, 255))), (0, 0, 0, b3), (int(s.luce[0]), int(min(s.luce[1] * 2, 255)), s.bug, 0)
-    def tri(s, P, U, m, I, N=None, w=None, det=None):
+    def tri(s, P, U, m, I, N=None, w=None, det=None, extra=None):
         P = np.asarray(P, float); U = np.asarray(U, float)
         if N is None:
             I_ = np.asarray(I).reshape(-1, 3); q = np.cross(P[I_[:, 1]] - P[I_[:, 0]], P[I_[:, 2]] - P[I_[:, 0]]).sum(0); l = np.linalg.norm(q)
             if l < 1e-9: return
             N = q / l
-        a, b, c = s.abc(m, w); s.agg(P, N, U, a, b, c, I, s.det if det is None else det)
+        a, b, c = s.abc(m, w); b = b if extra is None else (*extra, b[3]); s.agg(P, N, U, a, b, c, I, s.det if det is None else det)
     def quad(s, a, b, c, d, m, U=None, N=None, w=None, det=None):
         a, b, c, d = [np.asarray(q, float) for q in (a, b, c, d)]
         if U is None: l = np.linalg.norm(b - a); h = np.linalg.norm(d - a); U = [[0, a[2] - s.base], [l, b[2] - s.base], [l, a[2] - s.base + h], [0, a[2] - s.base + h]]

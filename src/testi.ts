@@ -46,6 +46,7 @@ export const CREDITI: [Due, string, string, string][] = [
   [['Alberi, ponti, muri, arredi, fontane, aree pedonali', 'Trees, bridges, walls, street furniture, fountains, pedestrian areas'], 'Comune di Firenze, Open Data', 'CC BY 4.0', 'https://opendata.comune.fi.it'],
   [['Edifici, strade, nomi, negozi, tram, Arno', 'Buildings, streets, names, shops, tram, Arno'], '© OpenStreetMap contributors', 'ODbL 1.0', 'https://www.openstreetmap.org/copyright'],
   [['Colline e orizzonte: Copernicus DEM GLO-30', 'Hills and horizon: Copernicus DEM GLO-30'], 'Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved', 'Copernicus DEM licence', 'https://dataspace.copernicus.eu'],
+  [['Foto aeree 2023: colori di tetti, prati e colline (rielaborate)', 'Aerial photos 2023: colours of roofs, grass and hills (reworked)'], 'Regione Toscana, Geoscopio', 'CC BY 4.0', 'https://www.regione.toscana.it/-/geoscopio'],
   [['Superfici: pietra, intonaco, marmo, legno, ghiaia, prato', 'Surfaces: stone, plaster, marble, wood, gravel, grass'], 'Poly Haven', 'CC0', 'https://polyhaven.com'],
   [['Nuvole', 'Clouds'], 'Poly Haven', 'CC0', 'https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky'],
   [['Foglie degli alberi', 'Tree leaves'], 'ambientCG', 'CC0', 'https://ambientcg.com'],
