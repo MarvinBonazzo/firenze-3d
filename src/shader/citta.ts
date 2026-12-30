@@ -48,6 +48,7 @@ void main(){
   taglia(vP);
 #endif
   int k=int(vA.x);if(k==16&&(gl_FrontFacing?vN.y:-vN.y)<-.3)k=22;                    // il rovescio di un tetto e' un soffitto, non altre tegole
+  if(k==17&&vN.y>.3&&vN.y<.9985&&h11(float(vA.y)+4.)>.55)k=16;                         // tetti bassi ma in pendenza: tegole anche qui
   vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;
   vec2 u=vU,dx=dFdx(u),dy=dFdy(u);float px=max(length(dx),length(dy)),sm=float(vA.y),dist=length(uCam-vP);gPx=px;
   float vic=VICINO?smoothstep(.16,.08,gPx):0.;                                                  // da lontano la grana non si vede: niente letture inutili
@@ -255,11 +256,14 @@ void main(){
 #endif
   }
   if(VICINO&&gPx<.12){float f=smoothstep(.12,.02,px)*rn;vec3 n=normalize(vec3(nt.xy*f,max(nt.z,.2)));N=normalize(Tg*n.x+Bt*n.y*(abs(vN.y)>.93?-1.:1.)+N*n.z);ao*=mix(1.,gCav,.75*smoothstep(.12,.03,px));}
+  if(k==5&&vA.y==7u&&vB.w==40u)em+=a*vec3(1.,.66,.36)*uLumi*.16;                 // dentro i passaggi coperti di notte c'e' una luce accesa
   vec3 c=illumina(a,N,vP,ru,ao,sp)+em;
 #if TIPO==0
   if(uLumi>0.&&bordoA(vP.xz)>1.){vec2 q=vP.xz;                                  // corpi delle chiese accesi per intero, come nelle foto notturne vere
     float z=zona(q,vec2(566.,512.),vec2(.880,.475),vec2(66.,24.))+zona(q,vec2(-167.,-196.),vec2(.976,-.216),vec2(48.,26.))*.7+zona(q,vec2(-603.,655.),vec2(.42,-.91),vec2(54.,28.))*.6;if(z>0.&&vP.y>54.){flood=z;hf=26.;}}
 #endif
   if(flood>0.&&uLumi>0.&&k!=40&&k!=41){float hh=max(vP.y-(bordoA(vP.xz)>1.?textureLod(tAlt,uvA(vP.xz),0.).r+49.:vP.y),0.);float up=.55+.45*max(-vN.y,0.)+.25*(1.-abs(vN.y));
-    c+=a*mix(vec3(1.,.70,.38),vec3(1.,.82,.60),step(.5,h11(sm+3.)))*flood*uLumi*(k==45?.46:1.0)*up*(.30+.80*exp(-hh/hf))*(.8+.4*vn(vec2(vP.x+vP.z,vP.y*.4)*.16))*ao;}
+    // fari a terra puntati in su: piu' forti e caldi alla base, a ventaglio, poi si perdono verso la cima
+    float lon=smoothstep(350.,900.,dist);hh=max(hh-17.*lon,0.);float g=hh/hf*(1.+.7*lon),ba=exp(-g*2.2),lt=dot(vP.xz,normalize(vec2(-vN.z,vN.x)+1e-4)),vt=mix(1.,.50+1.0*pow(abs(cos(lt*.349)),3.),ba*(1.-abs(vN.y))*smoothstep(1.2,.3,gPx)*step(length(fwidth(vN)),1e-4));      // il ventaglio solo sui muri piani: sulle colonne farebbe delle venature
+    c+=a*mix(vec3(1.,.57,.23),vec3(1.,.76,.50),smoothstep(0.,1.1,g))*flood*uLumi*(k==45?.40:1.05+.35*lon)*up*(.15+1.45*exp(-g*1.7))*vt*(.85+.3*vn(vec2(vP.x+vP.z,vP.y*.4)*.16))*ao;}
   o=vec4(tono(velo(c,vP)),1.);}`

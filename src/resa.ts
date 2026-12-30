@@ -14,8 +14,14 @@ export class Resa {
     const V = 'in vec3 position;out vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}', P = 'precision highp float;in vec2 v;out vec4 o;uniform sampler2D t;uniform vec2 p;'
     this.mB = new T.RawShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, uniforms: { t: { value: null }, p: { value: new T.Vector2() }, s: { value: 0 } }, vertexShader: V,
       fragmentShader: P + 'uniform float s;void main(){vec3 c=vec3(0.);if(s>.5){for(int i=0;i<4;i++){vec2 q=vec2(float(i&1)*2.-1.,float(i>>1)*2.-1.);c+=texture(t,v+q*p).rgb;}c*=.25;float l=max(c.r,max(c.g,c.b));c*=smoothstep(.80,1.,l);}else{for(int i=-4;i<=4;i++){float w=exp(-float(i*i)/7.);c+=texture(t,v+p*float(i)).rgb*w;}c/=4.65;}o=vec4(c,1.);}' })
-    this.mF = new T.RawShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, uniforms: { t: { value: null }, b: { value: null }, oc: { value: null }, p: { value: new T.Vector2() }, f: { value: 0 }, k: { value: 0 }, uTempo: U.uTempo }, vertexShader: V,
-      fragmentShader: P + `uniform sampler2D b,oc;uniform float f,k,uTempo;void main(){vec3 c=texture(t,v).rgb;
+    this.mF = new T.RawShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, uniforms: { t: { value: null }, b: { value: null }, oc: { value: null }, p: { value: new T.Vector2() }, f: { value: 0 }, k: { value: 0 }, su: { value: 0 }, uTempo: U.uTempo }, vertexShader: V,
+      fragmentShader: P + `uniform sampler2D b,oc;uniform float f,k,su,uTempo;
+        // quando la scena ha meno punti dello schermo: ingrandimento morbido (Catmull-Rom) con i bordi rinforzati, senza aloni
+        vec3 netto(){vec2 R=vec2(textureSize(t,0)),s=v*R,a=floor(s-.5)+.5,q=s-a,w0=q*(-.5+q*(1.-.5*q)),w1=1.+q*q*(-2.5+1.5*q),w2=q*(.5+q*(2.-1.5*q)),w3=q*q*(-.5+.5*q),w=w1+w2,A=(a-1.)/R,D=(a+2.)/R,M=(a+w2/w)/R;
+          vec3 m=texture(t,M).rgb;vec4 z=vec4(m,1.)*w.x*w.y+vec4(texture(t,vec2(M.x,A.y)).rgb,1.)*w.x*w0.y+vec4(texture(t,vec2(A.x,M.y)).rgb,1.)*w0.x*w.y+vec4(texture(t,vec2(D.x,M.y)).rgb,1.)*w3.x*w.y+vec4(texture(t,vec2(M.x,D.y)).rgb,1.)*w.x*w3.y;vec3 c=z.rgb/z.w;
+          ivec2 i=ivec2(a),L=ivec2(R)-1;vec3 e=texelFetch(t,clamp(i,ivec2(0),L),0).rgb,g=texelFetch(t,clamp(i+ivec2(1,0),ivec2(0),L),0).rgb,h=texelFetch(t,clamp(i+ivec2(0,1),ivec2(0),L),0).rgb,o=texelFetch(t,clamp(i+1,ivec2(0),L),0).rgb,mn=min(min(e,g),min(h,o)),mx=max(max(e,g),max(h,o));
+          c+=(c-(e+g+h+o)*.25)*.45;return clamp(c,mn,mx);}
+        void main(){vec3 c=su>0.?netto():texture(t,v).rgb;
         if(k>0.){float a=texture(oc,v).r;float l=dot(c,vec3(.3,.6,.1));a=mix(a,1.,smoothstep(.55,.95,l)*.55);c*=mix(1.,a,k);}
         if(f>0.)c+=texture(b,v).rgb*f*(1.-c*.7);vec2 q=v-.5;c*=1.-dot(q,q)*.14;float n=fract(sin(dot(v,vec2(12.9898,78.233))+uTempo)*43758.5453);c+=(n-.5)/255.;o=vec4(c,1.);}` })
     // ombra raccolta: quanto e' chiuso attorno ogni punto, ricavato dalla sola profondita', a meta' risoluzione
@@ -37,10 +43,13 @@ export class Resa {
   private bers(w: number, h: number, msaa: number) {
     const r = new T.WebGLRenderTarget(w, h, { samples: msaa, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false }); const d = new T.DepthTexture(w, h, T.FloatType); r.depthTexture = d; return r
   }
-  misura(w: number, h: number, dpr: number, q: Mondo['q']) {
+  private wt = 0; private ht = 0
+  /** dpr: punti disegnati per la scena; dprT: punti veri della tela sullo schermo (se sono di piu' si ingrandisce con i bordi netti) */
+  misura(w: number, h: number, dpr: number, q: Mondo['q'], dprT = dpr) {
+    const WT = Math.max(2, Math.round(w * Math.max(dpr, dprT))), HT = Math.max(2, Math.round(h * Math.max(dpr, dprT))); if (WT !== this.wt || HT !== this.ht) { this.wt = WT; this.ht = HT; this.R.setPixelRatio(1); this.R.setSize(WT, HT, false) }
     const W = Math.max(2, Math.round(w * dpr)), H = Math.max(2, Math.round(h * dpr)); if (this.rt && this.w === W && this.h === H && this.rt.samples === q.msaa && !!this.rif === !!q.rifl && !!this.omb === !!q.ombre && this.omb2?.width === q.latoOmbre && (this.oc1 ? this.mO.defines.N : 0) === q.occl) return
     for (const r of [this.rt, this.b1, this.b2, this.rif]) { r?.depthTexture?.dispose(); r?.dispose() }
-    this.w = W; this.h = H; this.R.setPixelRatio(1); this.R.setSize(W, H, false); this.rt = this.bers(W, H, q.msaa)
+    this.w = W; this.h = H; this.rt = this.bers(W, H, q.msaa)
     const o = { minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false }; this.b1 = new T.WebGLRenderTarget(W >> 2, H >> 2, o); this.b2 = new T.WebGLRenderTarget(W >> 2, H >> 2, o)
     this.rif = q.rifl ? this.bers(Math.max(2, Math.round(W * q.rifl)), Math.max(2, Math.round(H * q.rifl)), 0) : null
     const lato = q.latoOmbre, fai = (n: number) => { const r = new T.WebGLRenderTarget(n, n, { minFilter: T.NearestFilter, magFilter: T.NearestFilter }), d = new T.DepthTexture(n, n, T.UnsignedIntType); d.compareFunction = this.rev ? T.GreaterEqualCompare : T.LessEqualCompare; d.minFilter = d.magFilter = T.LinearFilter; r.depthTexture = d; this.R.setRenderTarget(r); this.R.clear(); return r }   // va svuotata subito: partendo di notte nessuno la disegna
@@ -80,7 +89,7 @@ export class Resa {
     const f = q.bloom ? .08 + .46 * U.uLumi.value : 0
     if (f > 0) { this.quad.material = this.mB; const B = this.mB.uniforms; B.t.value = this.rt.texture; B.s.value = 1; B.p.value.set(1 / this.w, 1 / this.h); R.setRenderTarget(this.b1); R.render(this.qs, this.qc)
       B.s.value = 0; for (const k of [1, 2.6]) { B.t.value = this.b1.texture; B.p.value.set(k * 4 / this.w, 0); R.setRenderTarget(this.b2); R.render(this.qs, this.qc); B.t.value = this.b2.texture; B.p.value.set(0, k * 4 / this.h); R.setRenderTarget(this.b1); R.render(this.qs, this.qc) } }
-    this.quad.material = this.mF; const F = this.mF.uniforms; F.t.value = this.rt.texture; F.b.value = this.b1.texture; F.f.value = f; F.oc.value = this.oc2?.texture || null; F.k.value = this.oc2 ? .92 : 0; R.setRenderTarget(null); R.render(this.qs, this.qc)
+    this.quad.material = this.mF; const F = this.mF.uniforms; F.t.value = this.rt.texture; F.b.value = this.b1.texture; F.f.value = f; F.oc.value = this.oc2?.texture || null; F.k.value = this.oc2 ? .92 : 0; F.su.value = this.wt > this.w ? 1 : 0; R.setRenderTarget(null); R.render(this.qs, this.qc)
   }
   private ombra(m: Mondo, rt: T.WebGLRenderTarget, f: T.Vector3, r: number, M: T.Matrix4, vivi: boolean) {
     const R = this.R, o = this.camO, s = U.uSole.value as T.Vector3, passo = 2 * r / rt.width; o.left = o.bottom = -r; o.right = o.top = r; o.near = 1; o.far = 520; o.updateProjectionMatrix()

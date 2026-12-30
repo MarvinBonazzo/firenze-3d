@@ -22,8 +22,9 @@ void main(){
 #endif
   vec3 N=normalize(vN);vec2 p=vP.xz,dx=dFdx(p),dy=dFdy(p);vec3 Ng=normalize(cross(dFdy(vP),dFdx(vP)));Ng*=sign(Ng.y);if(Ng.y>.985)N=normalize(mix(N,Ng,smoothstep(.02,.12,length(N-Ng))));      // accanto a un salto la normale dei vertici e' storta anche dove il suolo e' piatto: li' vale la pendenza vera
   float b=bordoA(p);float px=max(length(dx),length(dy));
-  if(b>0.&&vP.y<56.){float q=textureLod(tAlt,uvA(p),0.).r+49.;if(vP.y>q+.8&&min(min(abs(q-44.22),abs(q-40.)),abs(q-35.22))<.12)discard;}   // da lontano il terreno grezzo non deve coprire l'Arno
-  if(b>0.&&vP.y<52.&&vP.y>42.){float q=textureLod(tAlt,uvA(p),0.).r+49.;if(q<46.4&&vP.y>q+.25&&length(vP-uCam)>12.)discard;}                    // sotto i muraglioni la rete larga del terreno farebbe dei denti: il muro vero e' dietro
+  bool mur=false;const float ALTO=16.;                                                  // dall'alto un buco lascerebbe vedere il cielo: li' si dipinge il muraglione
+  if(b>0.&&vP.y<56.){float q=textureLod(tAlt,uvA(p),0.).r+49.;if(vP.y>q+.8&&min(min(abs(q-44.22),abs(q-40.)),abs(q-35.22))<.12){if(uCam.y-vP.y>ALTO)mur=true;else discard;}}   // da lontano il terreno grezzo non deve coprire l'Arno
+  if(b>0.&&vP.y<52.&&vP.y>42.){float q=textureLod(tAlt,uvA(p),0.).r+49.;if(q<46.4&&vP.y>q+.25&&length(vP-uCam)>12.){if(uCam.y-vP.y>ALTO)mur=mur||vP.y>q+.8;else discard;}}                    // sotto i muraglioni la rete larga del terreno farebbe dei denti: il muro vero e' dietro
   vec3 a;float ru=.95,ao=1.,sp=0.;vec3 em=vec3(0.);
   vec3 lo=aerea(texture(tLonC,p/16384.+.5).rgb);float ll=texture(tLonL,p/16384.+.5).r;
   float r1=vn(p*.21),r2=vn(p*.037+7.),rf=vn(p*1.7+3.);
@@ -59,7 +60,8 @@ void main(){
         if(gr==3)v=mix(v*.55,lin(M(12.,p*k,dx*k,dy*k).rgb)*.75,.65);if(gr==4)v=mix(v,vec3(.23,.2,.11),.35);if(gr==5){float f=abs(fract(u.y*.4)-.5);v=mix(v,vec3(.2,.155,.09),.55*smoothstep(.1,.25,f));}}
       a=mix(a,v,verde);ru=mix(ru,1.,verde);sp*=1.-verde;}
     float th=(p.x>800.?47.4:(p.x>-1000.?44.5:40.8))+(r1-.5)*.30+(rf-.5)*.20,riva=smoothstep(th+.05,th-.35,vP.y)*(1.-strada);if(riva>0.){vec3 fa=lin(M(8.,p*.4,dx*.4,dy*.4).rgb)*vec3(.36,.36,.27);vec3 er=mix(lin(M(7.,p*.3,dx*.3,dy*.3).rgb)*vec3(.55,.56,.34),oa*(.4+.6*lin(M(7.,p*.3,dx*.3,dy*.3).rgb).g*9.),.8);a=mix(a,mix(er,fa,smoothstep(th-1.0,th-1.9,vP.y+r1*.8+rf*.4)),riva);ru=mix(ru,.9,riva);sp*=1.-riva;}
-    float rip=max(smoothstep(.70,.58,N.y+(rf-.5)*.12)*step(vP.y,140.),(1.-verde)*smoothstep(.93,.87,N.y)*step(42.5,vP.y));if(rip>0.){      // muri a retta e terrazzamenti
+    float ny=N.y;if(px<.25&&N.y<.97){vec2 e=vec2(1.5,0.);float hx=altezza(p-e.xy)-altezza(p+e.xy),hz=altezza(p-e.yx)-altezza(p+e.yx);ny=3./sqrt(9.+hx*hx+hz*hz);}      // pendenza letta punto per punto: con quella dei vertici il confine fra prato e muro faceva dei denti
+    float rip=max(smoothstep(.70,.58,ny+(rf-.5)*.12)*step(vP.y,140.),(1.-verde)*smoothstep(.93,.87,ny)*step(42.5,vP.y));if(mur)rip=1.;if(rip>0.){      // muri a retta e terrazzamenti
      vec3 w3=abs(N);vec2 uw=w3.x>w3.z?p.yx:p;uw.y=vP.y;uw*=.4;vec4 mr=texture(tMat,vec3(uw,vP.y<51.?1.:9.));vec3 am=lin(mr.rgb)*vec3(.78,.76,.71);am=mix(am,vec3(dot(am,vec3(.3,.6,.1))),vP.y<51.?.15:.45);a=mix(a,am,rip);verde*=1.-rip;}
     ao*=mix(.62,1.,smoothstep(-.1,1.3,-s.b));                                             // sporco e ombra ai piedi dei muri
     if(px<.05){vec2 nn=n3.xy*nf*smoothstep(.05,.02,px);nn=pt==1&&verde<.5?vec2(nn.x*ca-nn.y*sa,-nn.x*sa-nn.y*ca):vec2(nn.x,-nn.y);N=normalize(N+vec3(nn.x,0.,nn.y));}

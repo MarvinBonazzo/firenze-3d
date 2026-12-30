@@ -2,6 +2,7 @@
 from comune import *
 import sys, pickle, time, math, zlib
 import mapbox_earcut as earcut
+import shapely
 from shapely.geometry import Polygon, LineString, Point, box
 from shapely.ops import unary_union
 from shapely import STRtree
@@ -40,7 +41,7 @@ SALTA = [LineString(l) for l in ([(520.4, -468.1), (500.9, -505.0)], [(-560.0, 1
 # muri che cominciano sopra un loggiato fatto a mano: linea, altezza da terra
 ALZATI = [(LineString([(-198.2, -246.0), (-197.4, -327.7)]), 9.6), (LineString([(-199.4, -133.1), (-199.5, -114.9)]), 8.0)]
 PORTICO = Polygon([(2.0, -454.0), (-38.8, -590.4), (-52.2, -586.6), (-11.2, -454.6)]).buffer(6.5).union(Polygon([(-52.2, -586.6), (-38.8, -590.4), (-41.0, -602.0), (-55.0, -598.0)]).buffer(.6))
-for _l in ([(400.9, 385.6), (370.4, 345.2), (356.5, 326.7)], [(307.5, 369.3), (355.0, 422.4)], [(368.22, 421.93), (397.31, 396.97)], [(-531.7, -52.7), (-579.7, -13.9)]): PORTICO = PORTICO.union(LineString(_l).buffer(8.5))
+for _l in ([(400.9, 385.6), (370.4, 345.2), (356.5, 326.7)], [(307.5, 369.3), (355.0, 422.4)], [(368.22, 421.93), (397.31, 396.97)], [(-531.7, -52.7), (-579.7, -13.9)]): PORTICO = PORTICO.union(LineString(_l).buffer(8.5, cap_style=2))
 _ST, _TT = STRtree(SALTA), STRtree([p.boundary for p in TAGLI])
 def saltato(p, q):
     m = Point((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
@@ -125,11 +126,62 @@ def anelli(bordi):
         R.append(r)
     return R
 
+def fori_del_lato(ptree, passaggi, linea, Lt):
+    """tratti (s0, s1, altezza) dove una strada passa sotto questo lato; quelli vicini diventano uno solo, quelli lunghi un portico ad arcate"""
+    V = []
+    for q in ptree.query(linea, predicate="intersects"):
+        c_, hp_, _ = passaggi[q]; it = linea.intersection(c_)
+        for g in getattr(it, "geoms", [it]):
+            if g.length < .7: continue
+            pp = [linea.project(Point(k_)) for k_ in g.coords]; V.append([min(pp), max(pp), hp_])
+    V.sort(); U = []
+    for v in V:
+        if U and v[0] - U[-1][1] < 1.3: U[-1][1] = max(U[-1][1], v[1]); U[-1][2] = max(U[-1][2], v[2])
+        else: U.append(v)
+    o = []
+    for a, b, h in U:
+        if b - a < 1.7: c = min(max((a + b) / 2, .85), max(Lt - .85, .85)); a, b = c - .85, c + .85
+        a, b = max(a + .06, .30 if Lt > 2.6 else .12), min(b - .06, Lt - (.30 if Lt > 2.6 else .12))
+        if b - a < .7: continue
+        n = max(1, int(round((b - a) / 4.3))) if b - a > 6.2 else 1; w = (b - a + .7) / n - .7 if n > 1 else b - a
+        for j in range(n): o.append((a + j * (w + .7), a + j * (w + .7) + w, h))
+    return o
+def fornice(m, pos, terra, g0, s0, s1, hp, c0, c1, yt, AA, BB, CC, sm):
+    """una campata con l'arco: pos(s) -> punto e normale sul lato; y misurate da g0. Muro, ghiera di pietra e spessore dell'arco"""
+    w = s1 - s0; r_ = w / 2; gm = terra((s0 + s1) / 2) - g0; cr = min(gm + hp - .05, yt - .30); al = min(r_, 1.35, max(cr - gm - 1.9, .25)); im = cr - al; N = 12 if w > 1.4 else 8
+    th = np.linspace(math.pi, 0, N + 1); X = s0 + r_ + r_ * np.cos(th); Y = im + al * np.sin(th); X[0], X[-1] = s0, s1
+    def quad(P, U, A, B, C, n, I=(0, 1, 2, 0, 2, 3)): m.agg(np.array(P), n, np.array(U), A, B, C, list(I))
+    def pt(s, y, d=0.): q, n = pos(s); return [q[0] + n[0] * d, q[1] + n[1] * d, g0 + y]
+    nn = lambda s: np.array([*pos(s)[1], 0.])
+    base = lambda s: terra(s) - g0 - .7
+    for a, b in ((c0, s0), (s1, c1)):
+        if b - a > .02: quad([pt(a, base(a)), pt(b, base(b)), pt(b, yt), pt(a, yt)], [[a, base(a)], [b, base(b)], [b, yt], [a, yt]], AA, BB, CC, nn((a + b) / 2))
+    PS, GH, CI = (CHIESA, sm, 0, 0), .34, (CIECO, 7, 0, 0); yi = max(cr + .12, gm + hp + .02)
+    def dentro(a, b, ya, yb, yc): quad([pt(b, yb, -.45), pt(a, ya, -.45), pt(a, yc, -.45), pt(b, yc, -.45)], [[b, yb], [a, ya], [a, yc], [b, yc]], CI, (0, 0, 0, 40), (0, 0, 0, 4), -nn((a + b) / 2))
+    for a, b in ((c0, s0), (s1, c1)):
+        if b - a > .02: dentro(a, b, base(a), base(b), yi)
+    for i in range(N):
+        a, b, ya, yb = X[i], X[i + 1], Y[i], Y[i + 1]; n = nn((a + b) / 2)
+        if b - a > .004: quad([pt(a, ya), pt(b, yb), pt(b, yt), pt(a, yt)], [[a, ya], [b, yb], [b, yt], [a, yt]], AA, BB, CC, n)
+        if b - a > .004: dentro(a, b, ya, yb, yi)
+        # ghiera: segue l'arco, sporge di 5 cm
+        c = s0 + r_; e = lambda s, y, t: (c + (s - c) * (1 + GH / r_), im + (y - im) * (1 + GH / max(al, .3)) if y > im else y)
+        (ax, ay), (bx, by) = e(a, ya, 0), e(b, yb, 0); ay, by = min(ay, yt - .02), min(by, yt - .02); u0, u1 = th[0] - th[i], th[0] - th[i + 1]; ax, bx = max(ax, 0.), min(bx, pos.L)
+        quad([pt(a, ya, .05), pt(b, yb, .05), pt(bx, by, .05), pt(ax, ay, .05)], [[u0 * r_, 0], [u1 * r_, 0], [u1 * r_, GH], [u0 * r_, GH]], PS, (0, 1, 0, 0), (0, 0, 255, 0), n)
+        # intradosso: lo spessore del muro
+        k = np.array([-(math.cos(th[i]) + math.cos(th[i + 1])) / 2, -(math.sin(th[i]) + math.sin(th[i + 1])) / 2]); t = np.array([-n[1], n[0]]); ni = np.array([t[0] * k[0], t[1] * k[0], k[1]]); ni /= np.linalg.norm(ni) + 1e-9
+        quad([pt(b, yb, .05), pt(a, ya, .05), pt(a, ya, -.45), pt(b, yb, -.45)], [[u1 * r_, 0], [u0 * r_, 0], [u0 * r_, .5], [u1 * r_, .5]], PS, (0, 1, 0, 0), (0, 0, 255, 0), ni)
+    for a, d in ((s0, 1), (s1, -1)):
+        n = nn(a); t = np.array([-n[1], n[0], 0.]) * d; b0 = base(a); a2 = min(max(a - d * GH, 0.), pos.L)
+        P = [pt(a, b0, .05), pt(a, b0, -.45), pt(a, im, -.45), pt(a, im, .05)]; quad(P, [[0, b0], [.5, b0], [.5, im], [0, im]], PS, (0, 1, 0, 0), (0, 0, 255, 0), t, (0, 1, 2, 0, 2, 3) if d > 0 else (0, 2, 1, 0, 3, 2))
+        x0, x1 = min(a, a2), max(a, a2); quad([pt(x0, b0, .05), pt(x1, b0, .05), pt(x1, im, .05), pt(x0, im, .05)], [[x0, b0], [x1, b0], [x1, im], [x0, im]], PS, (0, 1, 0, 0), (0, 0, 255, 0), n)
+
 def costruisci(isolati, ter, mesh_di, vicino, passaggi=None, negozi=None, extra=None):
     ptree = STRtree([p[0] for p in passaggi]) if passaggi else None
     ntree = STRtree([Point(s[0], s[1]) for s in negozi]) if negozi else None
     presi = set(); nf_tot = 0
     for o in isolati:
+        BOCCHE = []          # aperture di questo isolato: (a, b, normale)
         S = [s for s in o["sag"]]; tutti = {s[0] for s in S}
         if o["facce"] is None:       # niente LiDAR: volume semplice
             F = []
@@ -231,6 +283,21 @@ def costruisci(isolati, ter, mesh_di, vicino, passaggi=None, negozi=None, extra=
             for lato in lati:
                 s = S[prop[lato[0]]]; i, t, pol = s
                 if vicino and (i in A_MANO): continue
+                if t["building"] == "roof":          # pensiline: niente pareti, solo la fascia del tetto e i pilastri
+                    s_ = 0.; prossimo = 0.
+                    for j in lato:
+                        a, b = bordi[an[j]]; f, za, zb = info[an[j]]; l = nor[j][2]
+                        if l < .05: continue
+                        n = np.array([nor[j][0], nor[j][1], 0]); m = mesh_di((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+                        m.agg(np.array([[*a, za - .45], [*b, zb - .45], [*b, zb], [*a, za]]), n, np.array([[s_, 0], [s_ + l, 0], [s_ + l, .45], [s_, .45]]), (CIECO, seme(i) & 255, 0, 0), (0, 0, 0, 9), (0, 0, 0, 4), [0, 1, 2, 0, 2, 3])
+                        while vicino and prossimo <= s_ + l:
+                            t_ = (prossimo - s_) / l; c = np.array([a[0] + (b[0] - a[0]) * t_, a[1] + (b[1] - a[1]) * t_]) - n[:2] * .45; zc = za + (zb - za) * t_ - .2; gz = float(ter(*c)); prossimo += 6.
+                            if zc - gz < 1.8: continue
+                            for h in range(6):
+                                a0_, a1_ = h * math.pi / 3, (h + 1) * math.pi / 3; pa = c + .13 * np.array([math.cos(a0_), math.sin(a0_)]); pb = c + .13 * np.array([math.cos(a1_), math.sin(a1_)]); am = (a0_ + a1_) / 2
+                                m.agg(np.array([[*pa, gz - .3], [*pb, gz - .3], [*pb, zc], [*pa, zc]]), np.array([math.cos(am), math.sin(am), 0]), np.array([[h * .13, 0], [h * .13 + .13, 0], [h * .13 + .13, zc - gz], [h * .13, zc - gz]]), (CIECO, 3, 0, 0), (0, 0, 0, 9), (0, 0, 0, 4), [0, 1, 2, 0, 2, 3])
+                        s_ += l
+                    continue
                 mano = vicino and i in SOLO_TETTO
                 Lt = sum(nor[j][2] for j in lato); a0 = bordi[an[lato[0]]][0]; b0 = bordi[an[lato[-1]]][1]; nx, nn = nor[lato[len(lato) // 2]][:2]
                 xs = np.array([a0[0], (a0[0] + b0[0]) / 2, b0[0]]) + nx * 1.2; ns = np.array([a0[1], (a0[1] + b0[1]) / 2, b0[1]]) + nn * 1.2
@@ -255,8 +322,11 @@ def costruisci(isolati, ter, mesh_di, vicino, passaggi=None, negozi=None, extra=
                 vf = FV.get(VERE.get(i)) if vicino and not corte and H > 9 and Lt > 2.2 else None
                 if vf: k = PAL; nb = max(1, int(round(Lt / vf["passo"]))); bw = Lt / nb; nf = 6; h0 = min(8.4, H * .19); hp = min((H - .12 - h0) / 5, 6.3); fl |= (vf["i"] + 1) << 1
                 strada = not corte and k not in (CIECO, CHIESA) and nb and not vf
+                linea = LineString([bordi[an[j]][0] for j in lato] + [b0]); alzato = vicino and any(max(L_.distance(Point(a0)), L_.distance(Point(b0))) < 1.5 for L_, _ in ALZATI)
+                FO = fori_del_lato(ptree, passaggi, linea, Lt) if ptree is not None and not alzato and H > 3.0 and Lt > 1.2 else []
+                vietate = {ba for ba in range(nb) for q0, q1, _ in FO if (ba + 1) * bw > q0 - .4 and ba * bw < q1 + .4}
                 if strada:
-                    porta = seme(i, 7) % nb
+                    porta = next((q for q in ((seme(i, 7) + d) % nb for d in range(nb)) if q not in vietate), 255)
                     if ntree is not None and Lt > 2.5:
                         ls = LineString([a0, b0])
                         for q in ntree.query(ls, predicate="dwithin", distance=7.5):
@@ -267,42 +337,80 @@ def costruisci(isolati, ter, mesh_di, vicino, passaggi=None, negozi=None, extra=
                             if S[nq][0] != i and sb[nq].distance(Point(x, n)) + .1 < pol.distance(Point(x, n)): continue
                             presi.add(q); ba = min(nb - 1, max(0, int(sx / bw)))
                             for _ in range(nb):
-                                if not mask >> (ba % 16) & 1 and ba != porta: break
+                                if not mask >> (ba % 16) & 1 and ba != porta and ba not in vietate: break
                                 ba = (ba + 1) % nb
+                            if ba in vietate: continue
                             mask |= 1 << (ba % 16)
                             if ba == porta: porta = 255
                             if i not in (1593627, 4101359, 483096018): extra["negozi"].append((round(a0[0] + (b0[0] - a0[0]) * (ba + .5) / nb, 2), round(a0[1] + (b0[1] - a0[1]) * (ba + .5) / nb, 2), round(g0, 2), round(nx, 3), round(nn, 3), round(bw, 2), round(h0, 2), nome, tipo, k))
                     if centro and k != MOD:           # botteghe senza nome lungo le strade del centro
                         for ba in range(min(nb, 16)):
-                            if not mask >> ba & 1 and ba != porta and rnd(i, 100 + ba) < .16: mask |= 1 << ba; fl |= 0
+                            if not mask >> ba & 1 and ba != porta and ba not in vietate and rnd(i, 100 + ba) < .16: mask |= 1 << ba; fl |= 0
                 if extra is not None and k not in (CIECO, CHIESA) and nb and not mano:
                     extra["facciate"].append((a0[0], a0[1], b0[0], b0[1], g0, H, k, nb, nf, h0, hp, sm, col, mask, porta, fl))
                 A_, B_, C_ = (k, sm, int(min(bw, 12.7) * 20), int(hp * 40)), (min(nb, 255), nf, int(h0 * 30), col), (mask & 255, mask >> 8, porta if porta < 255 else 255, fl)
-                off = 0.
+                off = 0.; CAMP = []
+                if FO and not mano:
+                    cum = np.cumsum([0.] + [nor[j][2] for j in lato]); pal = [bordi[an[j]] for j in lato]
+                    def pos(x_):
+                        z_ = min(max(int(np.searchsorted(cum, x_, side="right")) - 1, 0), len(pal) - 1); (xa, ya), (xb, yb) = pal[z_]; f_ = (x_ - cum[z_]) / max(cum[z_ + 1] - cum[z_], 1e-6)
+                        return (xa + (xb - xa) * f_, ya + (yb - ya) * f_), nor[lato[z_]][:2]
+                    pos.L = Lt; terra = lambda x_: (lambda q_: float(ter(q_[0][0] + q_[1][0] * .8, q_[0][1] + q_[1][1] * .8)))(pos(x_))
+                    ms = pos(Lt / 2)[0]; bugna = k in (POP, PAL, OTT, BUG) and not vf; hmin = max(terra((q0 + q1) / 2) - g0 + hp_ for q0, q1, hp_ in FO) + .45
+                    yt = max(min(h0, H), hmin) if bugna else hmin; yt = min(yt, H - .02)
+                    if vicino and saltato(a0, b0): FO = []
+                    # campate intere da rifare in pietra, cosi' nessuna porta resta tagliata a meta'
+                    G_ = []
+                    for q0, q1, hp_ in FO:
+                        c0, c1 = (max(0., min(bw * int((q0 - .4) / bw), q0 - .4)), min(Lt, max(bw * math.ceil((q1 + .4) / bw), q1 + .4))) if bugna and nb else (max(0., q0 - .5), min(Lt, q1 + .5))
+                        if G_ and c0 < G_[-1][1] + .3: G_[-1][1] = max(c1, G_[-1][1]); G_[-1][2].append((q0, q1, hp_))
+                        else: G_.append([c0, c1, [(q0, q1, hp_)]])
+                    for c0, c1, L_ in G_:
+                        if Lt - c1 < .6: c1 = Lt
+                        if c0 < .6: c0 = 0.
+                        tg = [c0] + [(L_[z_][1] + L_[z_ + 1][0]) / 2 for z_ in range(len(L_) - 1)] + [c1]; mm = mesh_di(*ms)
+                        AA, BB, CC = ((BUG, sm, 0, int(hp * 40)), (0, 1, int(min(yt, 8.4) * 30), col), (0, 0, 255, fl & 1)) if bugna else ((k, sm, 0, int(hp * 40)), (0, 1, int(min(yt, 8.4) * 30), col), (0, 0, 255, fl))
+                        for q0, q1, hp_ in L_: (pa, na), (pb, nb_) = pos(q0), pos(q1); BOCCHE.append((pa, pb, na, hp_))
+                        for z_, (q0, q1, hp_) in enumerate(L_): fornice(mm, pos, terra, g0, q0, q1, hp_, tg[z_], tg[z_ + 1], yt, AA, BB, CC, sm)
+                        CAMP.append((c0, c1, yt))
+                        if bugna and yt < H - .5:          # fascia di pietra che chiude il bugnato
+                            for za_, zb_ in zip(np.linspace(c0, c1, 4)[:-1], np.linspace(c0, c1, 4)[1:]):
+                                (pa, na), (pb, nb_) = pos(za_), pos(zb_); f3 = lambda q_, n_, d_, y_: [q_[0] + n_[0] * d_, q_[1] + n_[1] * d_, g0 + y_]
+                                mm.agg(np.array([f3(pa, na, .09, yt - .10), f3(pb, nb_, .09, yt - .10), f3(pb, nb_, .09, yt + .10), f3(pa, na, .09, yt + .10)]), np.array([*na, 0.]), np.array([[za_, 0], [zb_, 0], [zb_, .2], [za_, .2]]), (CHIESA, sm, 0, 0), (0, 1, 0, 0), (0, 0, 255, 0), [0, 1, 2, 0, 2, 3])
+                                mm.agg(np.array([f3(pa, na, .09, yt + .10), f3(pb, nb_, .09, yt + .10), f3(pb, nb_, 0., yt + .12), f3(pa, na, 0., yt + .12)]), np.array([0, 0, 1.]), np.array([[za_, 0], [zb_, 0], [zb_, .1], [za_, .1]]), (CHIESA, sm, 0, 0), (0, 1, 0, 0), (0, 0, 255, 0), [0, 1, 2, 0, 2, 3])
                 for j in lato:
                     a, b = bordi[an[j]]; f, za, zb = info[an[j]]; l = nor[j][2]
                     if l < .02: continue
                     n = np.array([nor[j][0], nor[j][1], 0]); ga, gb = ter(np.array([a[0], b[0]]) + n[0] * .8, np.array([a[1], b[1]]) + n[1] * .8)
                     pezzi = [(0., l, next((h_ for L_, h_ in ALZATI if vicino and max(L_.distance(Point(a)), L_.distance(Point(b))) < .6), None))]
-                    if ptree is not None:
+                    if ptree is not None and not FO and not alzato:
                         ls = LineString([a, b])
                         for q in ptree.query(ls, predicate="intersects"):
-                            c_, hp_, qg = passaggi[q]; it = ls.intersection(c_)
-                            if it.length < .8: continue
-                            pp = [ls.project(Point(k_)) for g_ in getattr(it, "geoms", [it]) for k_ in g_.coords]; q0, q1 = min(pp), max(pp); np_ = []
+                            it = ls.intersection(passaggi[q][0])
+                            if it.length < .5: continue
+                            pp = [ls.project(Point(k_)) for g_ in getattr(it, "geoms", [it]) for k_ in g_.coords]; q0, q1, np_ = min(pp), max(pp), []; e_ = lambda x_: (a[0] + (b[0] - a[0]) * x_ / l, a[1] + (b[1] - a[1]) * x_ / l); BOCCHE.append((e_(q0), e_(q1), tuple(n[:2]), passaggi[q][1]))
                             for (p0, p1, vv) in pezzi:
                                 if vv is None and q0 < p1 and q1 > p0:
                                     if q0 > p0: np_.append((p0, q0, None))
-                                    np_.append((max(p0, q0), min(p1, q1), hp_))
+                                    np_.append((max(p0, q0), min(p1, q1), passaggi[q][1]))
                                     if q1 < p1: np_.append((q1, p1, None))
                                 else: np_.append((p0, p1, vv))
                             pezzi = np_
+                    for c0, c1, yt in CAMP:          # sopra gli archi il muro riprende dalla quota della campata
+                        q0, q1 = c0 - off, c1 - off; np_ = []
+                        for (p0, p1, vv) in pezzi:
+                            if vv is None and q0 < p1 and q1 > p0:
+                                if q0 > p0: np_.append((p0, q0, None))
+                                np_.append((max(p0, q0), min(p1, q1), ("z", g0 + yt)))
+                                if q1 < p1: np_.append((q1, p1, None))
+                            else: np_.append((p0, p1, vv))
+                        pezzi = np_
                     if not mano and not (vicino and saltato(a, b)):
                         for p0, p1, ap in pezzi:
                             if p1 - p0 < .02: continue
                             t0, t1 = p0 / l, p1 / l; pa = (a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0); pb = (a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1)
                             za_, zb_ = za + (zb - za) * t0, za + (zb - za) * t1; g_a, g_b = ga + (gb - ga) * t0, ga + (gb - ga) * t1
-                            ba, bb = (g_a - .7, g_b - .7) if ap is None else (g_a + ap, g_b + ap)
+                            ba, bb = (g_a - .7, g_b - .7) if ap is None else ((ap[1], ap[1]) if isinstance(ap, tuple) else (g_a + ap, g_b + ap))
                             if za_ <= ba and zb_ <= bb: continue
                             P = np.array([[*pa, min(ba, za_)], [*pb, min(bb, zb_)], [*pb, zb_], [*pa, za_]]); U = np.array([[off + p0, P[0, 2] - g0], [off + p1, P[1, 2] - g0], [off + p1, zb_ - g0], [off + p0, za_ - g0]])
                             mesh_di((a[0] + b[0]) / 2, (a[1] + b[1]) / 2).agg(P, n, U, A_, B_, C_, [0, 1, 2, 0, 2, 3])
@@ -326,19 +434,33 @@ def costruisci(isolati, ter, mesh_di, vicino, passaggi=None, negozi=None, extra=
         if ptree is not None:
             U_ = unary_union([p.buffer(.02) for p in sb])
             for q in ptree.query(U_, predicate="intersects"):
-                c_, hp_, qg = passaggi[q]; it = c_.intersection(U_).difference(PORTICO)      # sotto il portico degli Uffizi pareti e volte sono gia' modellate a mano
+                c_, hp_, qg = passaggi[q]; mie = [B for B in BOCCHE if c_.buffer(.4).intersects(LineString([B[0], B[1]]))]
+                # davanti a ogni bocca il corridoio e' largo almeno quanto l'arco
+                bo = [Polygon([(B[0][0] + B[2][0] * .1, B[0][1] + B[2][1] * .1), (B[1][0] + B[2][0] * .1, B[1][1] + B[2][1] * .1), (B[1][0] - B[2][0] * 1.1, B[1][1] - B[2][1] * 1.1), (B[0][0] - B[2][0] * 1.1, B[0][1] - B[2][1] * 1.1)]) for B in mie]
+                it = unary_union([c_] + [b_.buffer(0) for b_ in bo]).buffer(.3, join_style=2).buffer(-.3, join_style=2).intersection(U_).difference(PORTICO)      # sotto il portico degli Uffizi pareti e volte sono gia' modellate a mano
+                bl = unary_union([LineString([B[0], B[1]]).buffer(.30, cap_style=2) for B in mie]) if mie else None
+                orlo = U_.boundary.intersection(c_.buffer(-.15)).buffer(.35)
                 for g in getattr(it, "geoms", [it]):
                     if g.geom_type != "Polygon" or g.area < 1.5: continue
-                    R = np.array(g.exterior.coords)[:-1]
-                    if Polygon(R).exterior.is_ccw is False: R = R[::-1]
-                    gz = ter(R[:, 0], R[:, 1]); m = mesh_di(g.centroid.x, g.centroid.y); I = earcut.triangulate_float64(R, np.array([len(R)], np.uint32))
-                    m.agg(np.c_[R, gz + hp_], np.array([0, 0, -1.]), R - np.floor(R.min(0)), (VOLTA, 0, 0, 0), (0, 0, 0, 0), (0, 0, 0, 0), np.asarray(I).reshape(-1, 3)[:, ::-1].ravel())
-                    ub = U_.boundary
-                    for k in range(len(R)):
-                        a, b = R[k], R[(k + 1) % len(R)]; l = np.hypot(*(b - a))
-                        if l < .3 or ub.distance(Point((a + b) / 2)) < .25: continue
-                        n = np.array([-(b[1] - a[1]) / l, (b[0] - a[0]) / l, 0]); ga, gb = gz[k], gz[(k + 1) % len(R)]
-                        m.agg(np.array([[*b, gb - .5], [*a, ga - .5], [*a, ga + hp_], [*b, gb + hp_]]), n, np.array([[0, -.5], [l, -.5], [l, hp_], [0, hp_]]), (CIECO, 7, 0, 0), (0, 0, 0, 40), (0, 0, 0, 4), [0, 1, 2, 0, 2, 3])
+                    g = g.simplify(.04).buffer(0)
+                    if g.geom_type != "Polygon": continue
+                    g = Polygon(g.exterior, [h for h in g.interiors if Polygon(h).area > .4]); g = g.segmentize(4.)
+                    # il soffitto e' piano: segue il terreno medio li' intorno, non i gradini e gli scalini che il corridoio sfiora
+                    x0_, y0_, x1_, y1_ = g.bounds; Q_ = np.stack(np.meshgrid(np.arange(x0_ + .5, x1_, 1.), np.arange(y0_ + .5, y1_, 1.)), -1).reshape(-1, 2); Q_ = Q_[shapely.contains_xy(g, Q_[:, 0], Q_[:, 1])] if len(Q_) else Q_; Q_ = Q_ if len(Q_) else np.array(g.representative_point().coords); QZ = ter(Q_[:, 0], Q_[:, 1])
+                    def suolo_(p_): d_ = np.hypot(*(Q_ - p_).T); k_ = d_ < max(7., d_.min() + 3); w_ = np.exp(-(d_[k_] / 5) ** 2); o_ = np.argsort(QZ[k_]); c_w = np.cumsum(w_[o_]); return float(QZ[k_][o_][min(np.searchsorted(c_w, c_w[-1] * .5), len(o_) - 1)])
+                    AN = [np.array(g.exterior.coords)[:-1]] + [np.array(h.coords)[:-1] for h in g.interiors]
+                    AN = [R[::-1] if (Polygon(R).exterior.is_ccw != (k == 0)) else R for k, R in enumerate(AN)]          # il corridoio resta sempre a sinistra del bordo
+                    V = np.vstack(AN); gz = np.array([suolo_(p_) for p_ in V]); m = mesh_di(g.centroid.x, g.centroid.y); I = earcut.triangulate_float64(V, np.cumsum([len(R) for R in AN]).astype(np.uint32))
+                    m.agg(np.c_[V, gz + hp_], np.array([0, 0, -1.]), V - np.floor(V.min(0)), (VOLTA, 0, 0, 0), (0, 0, 0, 0), (0, 0, 0, 0), np.asarray(I).reshape(-1, 3)[:, ::-1].ravel())
+                    for R in AN:
+                        for k in range(len(R)):
+                            a, b = R[k], R[(k + 1) % len(R)]; l = np.hypot(*(b - a))
+                            if l < .05: continue
+                            n = np.array([-(b[1] - a[1]) / l, (b[0] - a[0]) / l, 0]); ls = LineString([a, b]); re_ = (ls.difference(bl) if bl is not None else ls).difference(orlo)          # sul filo della facciata la parete chiuderebbe l'uscita
+                            for g_ in getattr(re_, "geoms", [re_]):
+                                if g_.length < .05: continue
+                                qa, qb = np.array(g_.coords[0]) + n[:2] * .03, np.array(g_.coords[-1]) + n[:2] * .03; ga, gb = suolo_(qa), suolo_(qb); fa, fb = min(ga, float(ter(*qa))), min(gb, float(ter(*qb))); l_ = g_.length
+                                m.agg(np.array([[*qb, fb - .5], [*qa, fa - .5], [*qa, ga + hp_ + .02], [*qb, gb + hp_ + .02]]), n, np.array([[0, -.5], [l_, -.5], [l_, hp_], [0, hp_]]), (CIECO, 7, 0, 0), (0, 0, 0, 40), (0, 0, 0, 4), [0, 1, 2, 0, 2, 3])
     return nf_tot
 
 def sottopassi():
@@ -352,8 +474,14 @@ def sottopassi():
             x, n = da_lonlat([p["lon"] for p in w["geometry"]], [p["lat"] for p in w["geometry"]]); l = LineString(np.c_[x, n])
             if l.length < .5: continue
             largo = 1.9 if t["highway"] in ("residential", "service", "unclassified", "pedestrian", "tertiary", "living_street") else 1.25
-            P.append((l.buffer(largo, cap_style=2, join_style=2), 3.9 if largo > 1.5 else 3.1, w["id"]))
-    return P
+            c = np.array(l.coords); e0, e1 = c[0] - c[1], c[-1] - c[-2]; c = np.vstack([c[0] + e0 / (np.hypot(*e0) + 1e-9) * .7, c, c[-1] + e1 / (np.hypot(*e1) + 1e-9) * .7])
+            P.append((LineString(c).buffer(largo, cap_style=2, join_style=2), 3.9 if largo > 1.5 else 3.1, w["id"]))
+    # corridoi affiancati (carreggiata e marciapiedi disegnati a parte) sono un passaggio solo
+    U = unary_union([p[0].buffer(.65, join_style=2) for p in P]).buffer(-.65, join_style=2); T = STRtree([p[0] for p in P]); o = []
+    for g in getattr(U, "geoms", [U]):
+        k = [int(q) for q in T.query(g, predicate="intersects")]
+        if k and g.area > 1: o.append((g, max(P[q][1] for q in k), P[k[0]][2]))
+    return o
 
 def leggi_negozi():
     L = []

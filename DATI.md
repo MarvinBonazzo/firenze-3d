@@ -60,7 +60,7 @@ Su Wikimedia Commons ci sono anche scansioni complete del David e di opere di Do
 **Cosa non ho trovato.** Nel catalogo non risulta un livello separato dei gradini né uno dei lampioni comunali: per le scale ho usato OpenStreetMap, per i lampioni la distribuzione descritta sopra.
 
 ## Il percorso in bici
-Battistero > Duomo > Via Roma > Piazza della Repubblica > Via Orsanmichele > Via dei Calzaiuoli > Signoria > Uffizi > Ponte Vecchio > lungarni d'Oltrarno > Viale Michelangiolo > Piazzale. Controllato su OpenStreetMap: 4,8 km, tutti collegati. Due avvertenze reali:
+Battistero > Duomo > Via Roma > Piazza della Repubblica > Via Orsanmichele > Via dei Calzaiuoli > Signoria > Uffizi > Ponte Vecchio > lungarni d'Oltrarno > Viale Michelangiolo > Piazzale. Controllato su OpenStreetMap: 4,7 km, tutti collegati. Due avvertenze reali:
 - alcuni tratti sono "bici a mano": circa 20 m di Via dei Calzaiuoli, parte di Piazza della Signoria, il centro di Ponte Vecchio e i raccordi sul Piazzale;
 - sono in senso contrario a quello dei veicoli circa 165 m di lungarno, tra gli Uffizi e Ponte Vecchio.
 

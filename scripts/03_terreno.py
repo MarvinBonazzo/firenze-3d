@@ -6,7 +6,7 @@ from rasterio import features
 from rasterio.transform import from_origin, Affine
 from shapely.geometry import Polygon, LineString, shape
 from shapely.ops import unary_union, polygonize
-import shapefile
+import shapefile, sys
 LIV = (45.82, 41.60, 36.82)     # quota dell'acqua: monte San Niccolo', centro, valle Santa Rosa
 def poligoni(e):
     if e["type"] == "way":
@@ -26,7 +26,29 @@ def livello(x, n):
     """0 monte, 1 centro, 2 valle"""
     s = lambda a, b: (b[0]-a[0])*(n-a[1]) - (b[1]-a[1])*(x-a[0])
     r = np.ones(np.shape(x), int); r = np.where(s(*PESC_N) < 0, 0, r); r = np.where(s(*PESC_R) > 0, 2, r); return r
+def specchi(t, F):
+    # superficie dell'acqua: tre specchi a quote diverse, divisi dalle pescaie
+    import mapbox_earcut as ec
+    from shapely.geometry import box
+    def dirotto(l, L=600):
+        (x0, y0), (x1, y1) = l; d = np.hypot(x1 - x0, y1 - y0); u, v = (x1 - x0) / d, (y1 - y0) / d; return (x0 - u * L, y0 - v * L), (x1 + u * L, y1 + v * L)
+    a, b = dirotto(PESC_N); c_, d_ = dirotto(PESC_R); est = Polygon([a, b, (20000, b[1]), (20000, a[1])]); ovest = Polygon([c_, d_, (-20000, d_[1]), (-20000, c_[1])])
+    G_ = F.buffer(.8).union(F.buffer(14).intersection(box(VX0 + 3, VN0 + 3, VX1 - 3, VN1 - 3)));      # un po' oltre la riva: la terra piu' alta la copre, cosi' il bordo dell'acqua e' quello vero
+    parti = [(G_.intersection(est), LIV[0]), (G_.difference(est).difference(ovest), LIV[1]), (G_.intersection(ovest), LIV[2])]; VV, II, off = [], [], 0
+    altre = [e for e in osm("acqua") if e.get("tags", {}).get("natural") == "water" and e["id"] not in (307416178, 308015774, 16358887)]
+    for e in altre:
+        for p in poligoni(e):
+            if p.is_empty or p.area < 25 or abs(p.centroid.x) > 7500 or abs(p.centroid.y) > 7500: continue
+            r = p.representative_point(); vic = VX0 < r.x < VX1 and VN0 < r.y < VN1
+            if vic: parti.append((p, float(np.percentile(t[max(0, int(VN1 - p.bounds[3])):int(VN1 - p.bounds[1]) + 1, max(0, int(p.bounds[0] - VX0)):int(p.bounds[2] - VX0) + 1], 15)) + .12))
+    for P_, z in parti:
+        for g in getattr(P_, "geoms", [P_]):
+            if g.geom_type != "Polygon" or g.area < 8: continue
+            R_ = [np.array(g.exterior.simplify(.3).coords)[:-1]] + [np.array(i.coords)[:-1] for i in g.interiors]; V_ = np.concatenate(R_); I_ = ec.triangulate_float64(V_, np.cumsum([len(r) for r in R_]).astype(np.uint32))
+            VV.append(np.c_[V_[:, 0], np.full(len(V_), z), -V_[:, 1]]); II.append(np.asarray(I_, np.uint32) + off); off += len(V_)
+    scrivi(f"{PUB}/acqua.fz", {"p": np.concatenate(VV).astype(np.float32), "i": np.concatenate(II)})
 if __name__ == "__main__":
+    if sys.argv[1:] == ["acqua"]: specchi(cache("terreno")["dtm"], fiume()); sys.exit()      # rifa' solo lo specchio dell'acqua
     dtm = mosaico("dtm", VX0, VX1, VN0, VN1); dsm = mosaico("dsm", VX0, VX1, VN0, VN1)
     F = fiume(); T = from_origin(VX0, VN1, 1, 1)
     m = features.rasterize([(F, 1)], (VH, VW), transform=T, all_touched=True).astype(bool)
@@ -77,25 +99,7 @@ if __name__ == "__main__":
     lx, ln = np.meshgrid(-RL + (np.arange(KL) + .5) * PL, RL - (np.arange(KL) + .5) * PL)
     lon = ndi.gaussian_filter(cope(lx, ln), .5)
     salva_cache("medio", med=med, lon=lon)
-    # superficie dell'acqua: tre specchi a quote diverse, divisi dalle pescaie
-    import mapbox_earcut as ec
-    from shapely.geometry import box
-    def dirotto(l, L=600):
-        (x0, y0), (x1, y1) = l; d = np.hypot(x1 - x0, y1 - y0); u, v = (x1 - x0) / d, (y1 - y0) / d; return (x0 - u * L, y0 - v * L), (x1 + u * L, y1 + v * L)
-    a, b = dirotto(PESC_N); c_, d_ = dirotto(PESC_R); est = Polygon([a, b, (20000, b[1]), (20000, a[1])]); ovest = Polygon([c_, d_, (-20000, d_[1]), (-20000, c_[1])])
-    G_ = F.buffer(.8); parti = [(G_.intersection(est), LIV[0]), (G_.difference(est).difference(ovest), LIV[1]), (G_.intersection(ovest), LIV[2])]; VV, II, off = [], [], 0
-    altre = [e for e in osm("acqua") if e.get("tags", {}).get("natural") == "water" and e["id"] not in (307416178, 308015774, 16358887)]
-    for e in altre:
-        for p in poligoni(e):
-            if p.is_empty or p.area < 25 or abs(p.centroid.x) > 7500 or abs(p.centroid.y) > 7500: continue
-            r = p.representative_point(); vic = VX0 < r.x < VX1 and VN0 < r.y < VN1
-            if vic: parti.append((p, float(np.percentile(t[max(0, int(VN1 - p.bounds[3])):int(VN1 - p.bounds[1]) + 1, max(0, int(p.bounds[0] - VX0)):int(p.bounds[2] - VX0) + 1], 15)) + .12))
-    for P_, z in parti:
-        for g in getattr(P_, "geoms", [P_]):
-            if g.geom_type != "Polygon" or g.area < 8: continue
-            R_ = [np.array(g.exterior.simplify(.3).coords)[:-1]] + [np.array(i.coords)[:-1] for i in g.interiors]; V_ = np.concatenate(R_); I_ = ec.triangulate_float64(V_, np.cumsum([len(r) for r in R_]).astype(np.uint32))
-            VV.append(np.c_[V_[:, 0], np.full(len(V_), z), -V_[:, 1]]); II.append(np.asarray(I_, np.uint32) + off); off += len(V_)
-    scrivi(f"{PUB}/acqua.fz", {"p": np.concatenate(VV).astype(np.float32), "i": np.concatenate(II)})
+    specchi(t, F)
     q = lambda a, s: np.clip(np.round(a / s), 0, 65535).astype(np.uint16)
     n1 = scrivi(f"{PUB}/terreno.fz", {"h": (q(t, .05), "dds")}, {"x0": VX0, "n1": VN1, "w": VW, "h": VH, "p": 1, "s": .05, "liv": LIV})
     n2 = scrivi(f"{PUB}/orizzonte.fz", {"med": (q(med, .1), "dds"), "lon": (q(lon, .1), "dds")}, {"R": R, "RL": RL, "s": .1})

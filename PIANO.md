@@ -11,26 +11,34 @@ Su richiesta non mi sono fermato ai due punti di controllo: ho proseguito fino a
 - [x] **7. Realismo del posto e prima persona** (terza richiesta). Foto vere su case, botteghe e monumenti; visuale in prima persona ovunque; tolto il finto caricamento a sinistra; rifatte le strade intorno a Ponte Vecchio.
 - [x] **8. Fedeltà alla vera Firenze** (quarta richiesta). Piazza della Repubblica con l'Arcone e i portici percorribili, facciate vere per altre cinque chiese e per Pitti, fronte degli Uffizi sull'Arno, Loggia del Mercato Nuovo, Bargello, statue da scansioni 3D. Partenza dal Lungarno, bici e velocità visibili, menu dei luoghi, passanti in coppia, musica nuova, niente auto.
 - [x] **9. Immagine ferma, Ponte Vecchio e cadute** (quinta richiesta). Tolto lo sdoppiamento delle facciate in movimento; Ponte Vecchio rifatto con le misure del LiDAR e due foto vere; muri, rive e imbocchi dei ponti corretti; partenza da Duomo e Battistero in terza persona, prima persona quando si guida; passanti più semplici.
+- [x] **10. Telefono, volo e notte** (sesta richiesta). Immagine nitida e palazzi non più neri sul telefono; volo sopra i tetti al posto di camminare; partenza di notte, in bici, davanti a Duomo e Battistero; bici sempre alla velocità di Shift; tolti velocità e campanello; IT ed EN sempre visibili; menu dei luoghi con quattro caselle che scorrono; monumenti illuminati dal basso; difetti dei palazzi corretti.
 
 ## Misure (sito compilato, Mac con chip M4, limite dei 60 fps tolto)
 | Prova | Posti a terra | Piazzale |
 |---|---|---|
-| Qualità alta, 1920×1080 | 63–103 fps | 54–56 di giorno, 54–55 di notte |
-| Qualità media, 1920×1080 | 86–125 fps | 75 di giorno, 70 di notte |
-| Qualità bassa, 1920×1080 | 85–132 fps | 74 di giorno, 70 di notte |
-| Qualità bassa, schermo da telefono, processore rallentato 4 volte | 176–240 fps | 120 di giorno, 111 di notte |
+| Qualità alta, 1920×1080 | 65–91 fps | 55 di giorno, 56 di notte |
+| Qualità media, 1920×1080 | 80–116 fps | 68 di giorno, 66 di notte |
+| Qualità bassa, 1920×1080 | 89–137 fps | 79 di giorno, 74 di notte |
+| Qualità media, schermo da telefono | 124–165 fps | 93 di giorno, 97 di notte |
 
-Il Mac aveva altri programmi pesanti aperti. In qualità alta il Piazzale resta sotto l'obiettivo dei 60: nello stesso momento la versione della fase 8 faceva 52 e 55, quindi non è un peggioramento di questa. La riga del telefono è della fase 8 e non è stata rimisurata.
-
-Il "telefono" è una simulazione: rallenta il processore, non la scheda grafica. Non ho provato su telefoni veri né su un PC medio.
+Il Mac aveva altri programmi pesanti aperti. In qualità alta il Piazzale resta poco sotto l'obiettivo dei 60. Il "telefono" è solo lo schermo di un telefono: la scheda grafica è quella del Mac. Ho provato anche il motore di Safari del Mac con lo schermo da telefono (4 secondi per aprirsi dal computer, 60 fps, qualità media). Non ho provato su un telefono vero né su un PC medio.
 
 | Peso | Misurato | Obiettivo |
 |---|---|---|
-| Per partire | **68,2 MB** in qualità media (12,6 s a 50 Mbit/s) | sotto 30 MB: **superato apposta** |
-| Sito intero | 133 MB | sotto 500 MB |
+| Per partire | **68,3 MB** in qualità media (13,1 s a 50 Mbit/s) | sotto 30 MB: **superato apposta** |
+| Sito intero | 109 MB | sotto 500 MB |
 | File più grande | 6 MB circa | sotto 50 MB |
 
 Nella fase 7 si partiva con 28 MB e il resto arrivava camminando: era il "caricamento" visibile. Ora la città arriva tutta prima di aprire, e dopo l'apertura non compare più nessun pezzo (0 su 523, in Chrome e in Firefox).
+
+## Difetti corretti nella fase 10
+- **Palazzi neri sul telefono:** molti telefoni non accettano immagini oltre i 4096 punti, e il modo di leggere le foto con trasparenza le anneriva. Ora colori e trasparenze stanno in file separati e nessuna lettura supera quel limite.
+- **Immagine sgranata sul telefono:** si disegnava un punto ogni due o tre dello schermo, e si scendeva ancora se il telefono faticava. Ora c'è un minimo di 1,35 punti per punto CSS e un ingrandimento che tiene netti i bordi. Nel motore di Safari il cronometro contava anche la preparazione dei materiali (2,4 s) e sceglieva sempre la qualità bassa: ora prepara prima e misura dopo.
+- **Memoria:** passati alla scheda grafica, città e foto non restano più in copia nella pagina; a caricamento finito si chiudono anche i processi di decodifica.
+- **Passaggi coperti e portici** (la foto di piazza Santissima Annunziata): soffitti e pareti uscivano dalla facciata e si sovrapponevano. Le sovrapposizioni grandi trovate da `strumenti/difetti.mjs` sono passate da 23 a 4.
+- **Buche nel terreno:** 306 voragini lasciate dal rilievo sopra scale e parcheggi sotterranei, fino a 15 metri, soprattutto davanti alla stazione. Chiuse alla quota della strada.
+- **Visto dall'alto:** muraglioni dell'Arno con buchi di cielo, macchie scure sui tetti, tetti in pendenza senza tegole.
+- **Bici incastrata:** prima si gira sul posto e si sposta solo del necessario. Prova: 900 partenze a caso, 0 cadute, 0 muri attraversati, 1 spostamento di un metro e mezzo.
 
 ## Difetti corretti nella fase 9
 - **"Sembra che carichi due volte" ai lati:** non era un caricamento. Le facciate avevano un rilievo finto che si ricalcolava a ogni passo, e ai lati dello schermo i muri si sdoppiavano. Tolto. Inoltre la qualità automatica cambiava mentre si guidava: ora si decide prima di aprire. Misura (`strumenti/stabile.mjs`): la superficie che cambia colore a ogni passo è 0,02% di giorno e 0,01% di notte.
@@ -64,7 +72,7 @@ Nella fase 7 si partiva con 28 MB e il resto arrivava camminando: era il "carica
 - Alcuni luoghi della lista inquadravano un muro.
 
 ## Cosa si potrebbe migliorare
-- Provare su telefoni e computer diversi.
+- Provare su telefoni e computer veri e diversi.
 - Rifinire i monumenti minori e aggiungere i marciapiedi sui ponti.
 - Sostituire le statue composte a mano, se usciranno scansioni con licenza libera.
 
@@ -78,6 +86,6 @@ Nella fase 7 si partiva con 28 MB e il resto arrivava camminando: era il "carica
 7. **La corsa guidata si vede da fuori, la guida in prima persona.** Il passaggio avviene appena si prendono i comandi. Il tasto V cambia vista quando si vuole.
 8. **Le case usano foto di case vere**, ma non della stessa casa: fotografie libere e raddrizzabili di ogni edificio del centro non esistono.
 9. **Lo stickman si affaccia alla balaustra** quando si arriva al Piazzale, sul bordo dell'inquadratura, senza coprire i monumenti.
-10. **Niente auto**, né da guidare né in strada: si va a piedi o in bici. I vecchi link salvati in auto si aprono a piedi.
+10. **Niente auto**, né da guidare né in strada: ci si muove in bici o in volo. I vecchi link salvati a piedi o in auto si aprono in bici.
 11. **Blender non serve al sito:** le scansioni si alleggeriscono e si mettono in posa durante la preparazione, con strumenti Python; il browser riceve il modello già pronto.
 12. **Il punto panoramico** è l'angolo ovest della terrazza: misurando sul LiDAR è quello da cui gli alberi non coprono la città.

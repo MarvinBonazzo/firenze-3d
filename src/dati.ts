@@ -20,12 +20,14 @@ function squadra() {
   })
   return W
 }
+/** finito il caricamento i Worker si chiudono e restituiscono la loro memoria; se servono ancora si riaprono da soli */
+export function congeda() { if (W && !attesa.size) { W.forEach(w => w.terminate()); W = null } }
 export function pacco(nome: string): Promise<Pacco> {
   const w = squadra(); return new Promise((ok, no) => { attesa.set(++id, [ok, no]); w[giro++ % w.length].postMessage([id, BASE + nome]) }).then(uno as any) as Promise<Pacco>
 }
-/** immagine a strisce verticali -> un blocco di pixel per livello, decodificata nel Worker (alfa intatto) */
-export async function livelli(nome: string, h: number, l = 0): Promise<Uint8Array[]> {
-  const w = squadra(); nome = await vero(nome); return new Promise<Uint8Array[]>((ok, no) => { attesa.set(++id, [p => ok(p.a.l), no]); w[giro++ % w.length].postMessage([id, BASE + nome, h, l]) }).then(uno)
+/** foglio di riquadri -> un blocco di pixel per livello, decodificato nel Worker; maschera: nome dell'immagine che diventa il quarto canale */
+export async function livelli(nome: string, h: number, l = 0, maschera = ''): Promise<Uint8Array[]> {
+  const w = squadra(); nome = await vero(nome); return new Promise<Uint8Array[]>((ok, no) => { attesa.set(++id, [p => ok(p.a.l), no]); w[giro++ % w.length].postMessage([id, BASE + nome, h, l, maschera && BASE + maschera]) }).then(uno)
 }
 export async function immagine(nome: string, meta = false): Promise<ImageBitmap> {
   const r = await fetch(BASE + await vero(nome)); if (!r.ok) throw new Error(r.status + ' ' + nome)

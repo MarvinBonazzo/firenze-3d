@@ -60,7 +60,9 @@ if __name__ == "__main__":
     giu = lambda a, w, h: cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA); L = list(Q)
     big = np.concatenate([np.concatenate([giu(Q[k][0][..., :3], 384, 576), giu(Q[k][0][..., 3:].repeat(3, 2), 384, 576), giu(Q[k][1], 384, 576)]) for k in L], 1); Image.fromarray(big).save(f"{DATI}/facciate_prova.jpg", quality=88)
     if len(ks) < len(G) and not os.environ.get("PROVA"): sys.exit()
-    sal = lambda f, a, q: Image.fromarray(a).save(f"{PUB}/{f}.webp", quality=q, method=5, exact=True, alpha_quality=70) if a.shape[-1] == 4 else Image.fromarray(a).save(f"{PUB}/{f}.webp", quality=q, method=5)
+    def sal(f, a, q):          # i vetri che si accendono di notte stanno in un'immagine a parte (_t): molti telefoni anneriscono i colori sotto le zone trasparenti
+        Image.fromarray(a[..., :3]).save(f"{PUB}/{f}.webp", quality=q, method=5)
+        if a.shape[-1] == 4: k = 2 if a.shape[1] > 2600 else 1; Image.fromarray(cv2.resize(a[..., 3], (a.shape[1] // k, a.shape[0] // k), interpolation=cv2.INTER_AREA)).save(f"{PUB}/{f}_t.webp", quality=80, method=5)
     T = [Q[k] for k in L] + [BO[k] for k in BO] + [VE[k] for k in VE]; n1 = -(-len(T) // 15) * 5          # fogli da cinque righe: solo l'ultimo puo' avere caselle vuote
     # i livelli stanno in piu' colonne: molti telefoni non aprono immagini oltre 8192 punti di lato
     def foglio(f, w, h, da=0, a=None): Z = [giu(f(x), w, h) for x in T[da:a]]; r = min(8192 // h, len(Z)); Z += [np.zeros_like(Z[0])] * (-len(Z) % r); return np.concatenate([np.concatenate(Z[i:i + r]) for i in range(0, len(Z), r)], 1)

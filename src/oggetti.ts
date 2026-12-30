@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { pacco, immagine } from './dati'
+import { pacco } from './dati'
 import { U, TESTA, materiale } from './shader/comune'
 import * as S from './shader/oggetti'
 import * as F from './forme'
@@ -43,13 +43,13 @@ export class Oggetti {
   private gA!: Griglia; private gL!: Griglia; private gO!: Griglia; private gN!: Griglia; private A: any; private L: any; private O: any; private ult = new T.Vector3(1e9, 0, 0); private tIns = 0; pub!: Griglia; Oy!: Float32Array
   constructor(public M: Mondo) {}
   async carica() {
-    const [al, ci, fo] = await Promise.all([pacco('alberi.fz'), pacco('citta.fz'), immagine('foglie.webp')]), M = this.M, sc = M.scena
+    const [al, ci, fo] = await Promise.all([pacco('alberi.fz'), pacco('citta.fz'), this.M.pila(['foglie'], 512, 512, { masch: true, aniso: 4 })]), M = this.M, sc = M.scena
     const f = (a: any, k: number, s = 1) => Float32Array.from(a, (v: any) => v * k * s)
     this.A = { x: f(al.a.x, .1), z: f(al.a.n, .1, -1), y: f(al.a.y, .02), h: f(al.a.h, .125), k: al.a.k }; const FA = { x: f(al.a.lx, 1), z: f(al.a.ln, 1, -1), y: f(al.a.ly, .1), h: f(al.a.lh, .125), k: al.a.lk }
     this.L = { x: f(ci.a.lx, 1 / 16), z: f(ci.a.ln, 1 / 16, -1), y: f(ci.a.ly, .02), k: ci.a.lk, a: f(ci.a.la, Math.PI * 2 / 255) }; this.O = { x: f(ci.a.ox, 1 / 16), z: f(ci.a.on, 1 / 16, -1), y: f(ci.a.oy, .02), k: ci.a.ok, a: f(ci.a.oa, Math.PI * 2 / 255) }
     this.citta = { nodi: f(ci.a.nodi, .1), ...ci.m } as any; this.gA = new Griglia(this.A.x, this.A.z); this.gL = new Griglia(this.L.x, this.L.z, 64); this.gO = new Griglia(this.O.x, this.O.z, 32)
     // alberi vicini e loro sagome
-    const tFog = { value: M.stratoAlfa(fo, 512) }; (tFog.value as T.Texture).anisotropy = 4; for (let k = 0; k < 8; k++) { const g = new Gruppo(F.albero(k), 400, { FOGLIE: '1' }, sc, true, { tFog }); this.alberi.push(g) }
+    const tFog = { value: fo }; for (let k = 0; k < 8; k++) { const g = new Gruppo(F.albero(k), 400, { FOGLIE: '1' }, sc, true, { tFog }); this.alberi.push(g) }
     this.sagome(FA, tFog)
     for (let k = 0; k < 4; k++) this.lamp.push(new Gruppo(F.lampione(k), 320, {}, sc))
     const FO = [F.panchina(), F.bici(), F.motorino(), F.tavolo(), F.ombrellone(), null, F.fioriera(), F.cestino(), F.fontanella(), F.banco()]; FO.forEach((q, k) => this.arr.push(q ? new Gruppo(q, k === 3 || k === 2 || k === 1 ? 260 : 120, k === 2 ? { VERNICE: '1' } : {}, sc) : null as any))

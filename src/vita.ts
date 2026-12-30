@@ -76,9 +76,8 @@ export class Vita {
     }
     return true
   }
-  campanello() {               // chi e' davanti e vicino si sposta di lato
-    const g = this.giocatore; let n = 0; for (const a of this.persone) { const dx = a.x - g.x, dz = a.z - g.z, d = Math.hypot(dx, dz); if (d > 16) continue; const s = Math.sin(g.fi), c = Math.cos(g.fi); if (dx * s + dz * c < -1) continue; const lato = dx * c - dz * s > 0 ? 1 : -1, w = Math.cos(a.fi - g.fi) > 0 ? 1 : -1; a.scansa = -lato * w * 2.2; a.t = 3; a.fermo = 0; n++ } return n
-  }
+  /** chi e' davanti alla bici si sposta di lato da solo */
+  private scosta(a: Ag, dx: number, dz: number) { const g = this.giocatore, s = Math.sin(g.fi), c = Math.cos(g.fi); if (dx * s + dz * c < -1 || Math.abs(dx * c - dz * s) > 2.6) return; const lato = dx * c - dz * s > 0 ? 1 : -1, w = Math.cos(a.fi - g.fi) > 0 ? 1 : -1; a.scansa = -lato * w * 2.2; a.t = 2.4; a.fermo = 0 }
   private vistaP = false; private sal = [1e6, 0]; private quiete = 0; private pg = [0, 0]
   aggiorna(dt: number, tempo: number, cam: T.Vector3) {
     const g = this.giocatore, q = this.M.q, no = U.uNotte.value, px = g.x, pz = g.z, alto = cam.y - this.M.suolo(cam.x, cam.z), pedo = (v: Via) => v.cl <= 5 && (v.cl <= 2 || Math.random() < .3), car = (v: Via) => !!v.auto && v.cl >= 2, cic = (v: Via) => v.bici > 1 && !v.sca && v.cl <= 4
@@ -93,7 +92,7 @@ export class Vita {
       if (bv) { const e = Math.hypot(a.x - bv[0], a.z - bv[1]); if (e < 9 && (nuova || e < 4)) { via.push(a); continue } if (e < 9 && (a.x - bv[0]) * Math.sin(a.fi) + (a.z - bv[1]) * Math.cos(a.fi) < 0 && a.v.n[a.i + a.d] !== undefined) { const N = this.N, p = a.v.n[a.i], q = a.v.n[a.i + a.d], l = Math.hypot(N[q * 2] - N[p * 2], N[q * 2 + 1] - N[p * 2 + 1]); a.i += a.d; a.d *= -1; a.s = Math.max(0, l - a.s); a.ot *= -1; a.off *= -1; a.fermo = 0 } }
       if (a.t > 0) { a.t -= dt; if (a.t <= 0) a.scansa = 0 } if (a.fermo > 0) a.fermo -= dt; else if (Math.random() < dt * .012) a.fermo = 3 + Math.random() * 14
       a.vel += ((a.fermo > 0 ? 0 : a.va * (a.t > 0 ? 1.7 : 1)) - a.vel) * Math.min(1, dt * 4)
-      if (d < 1.5 && !a.t && g.modo !== 'auto') { const lato = Math.sin(a.fi) * dz - Math.cos(a.fi) * dx; a.scansa = lato > 0 ? -1.1 : 1.1; a.t = 1.2 } if (g.modo === 'auto' && d < 9 && !a.t) this.campanello()
+      if (d < 1.5 && !a.t && g.modo !== 'auto') { const lato = Math.sin(a.fi) * dz - Math.cos(a.fi) * dx; a.scansa = lato > 0 ? -1.1 : 1.1; a.t = 1.2 } if (g.modo === 'bici' && g.vel > 2 && d < 14 && !a.t) this.scosta(a, dx, dz)
       if (a.vel > .02 || a.scansa) { if (!this.passo(a, dt, pedo, false)) via.push(a) } a.f += a.vel * dt * 4.1; if (a.vel < .05) a.f += dt
       // nessuno si pianta davanti agli occhi: spazio personale stretto mentre ci si muove, largo per chi si e' fermato a guardare
       { const ex = a.x - px, ez = a.z - pz, e = Math.hypot(ex, ez) || .01, rg = this.quiete > 1.5 ? 5 : 1.7; if (e < rg && g.modo !== 'auto') { const s = Math.min(rg - e, dt * (e < 1.7 ? 7 : 1.8)), nx = a.x + ex / e * s, nz = a.z + ez / e * s; if (this.suolo.v(nx, nz) !== 1) { a.x = nx; a.z = nz } if (a.fermo > 0) a.fermo = 0 } }

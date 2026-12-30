@@ -329,6 +329,8 @@ for p_, q_ in zip(nodi[giro][:-1], nodi[giro][1:]):
     gp += [np.array(p_) + (np.array(q_) - np.array(p_)) * j / k_ for j in range(k_)]
 gp.append(nodi[giro][-1]); gp = np.array([_uf.exterior.interpolate(_uf.exterior.project(Point(*p_))).coords[0] if _uf.contains(Point(*p_)) else tuple(p_) for p_ in gp])
 gp = gp[np.r_[True, np.hypot(*np.diff(gp, axis=0).T) > .4]]
+# si parte dalla visuale "Duomo e Battistero" del menu dei luoghi: verso la facciata, curva davanti al Campanile e via per Via Roma
+_a = [(-108, -31.8), (-96, -25.8), (-84, -20.5), (-74, -16.4), (-65, -14.6), (-57.5, -17.2), (-55.5, -23.5), (-61, -28.6), (-70, -30)]; _k = int(np.argmin(np.where(np.arange(len(gp)) > len(gp) * 0, np.hypot(gp[:, 0] + 81, gp[:, 1] + 30), 1e9)[:60])); gp = np.vstack([_a, gp[_k:]])
 if os.path.exists(f"{CACHE}/percorribile.npz"):          # il percorso tracciato sulla mappa sfiora colonne e spigoli: si tiene ad almeno un metro e mezzo da cio' che e' bloccato davvero
     from scipy import ndimage as ndi; o_ = np.load(f"{CACHE}/percorribile.npz")["o"] == 1; F_ = (ndi.distance_transform_edt(~o_) - ndi.distance_transform_edt(o_)).astype(np.float32) * .5; F_ = ndi.gaussian_filter(F_, .8); gy_, gx_ = np.gradient(F_)
     l_ = LineString(gp); q_ = np.array([l_.interpolate(s).coords[0] for s in np.arange(0, l_.length, 1.)] + [tuple(gp[-1])]); q0_ = q_.copy(); v_ = lambda A, q: ndi.map_coordinates(A, [(VN1 - q[:, 1]) * 2 - .5, (q[:, 0] - VX0) * 2 - .5], order=1)

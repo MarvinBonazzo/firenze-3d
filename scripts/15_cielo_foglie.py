@@ -48,7 +48,7 @@ def foglie():
     r = np.random.default_rng(12); F = {k: ritagli(k) for k in ("LeafSet024", "LeafSet019", "LeafSet022", "LeafSet002")}; Q = []
     Q.append(rametto(F["LeafSet024"], (.37, .45, .22), 620, .064, 12, r)); Q.append(rametto(F["LeafSet019"], (.24, .32, .20), 130, .30, 7, r, 1, .8)); Q.append(rametto(F["LeafSet019"], (.33, .42, .23), 170, .21, 12, r, 0, .55)); Q.append(rametto(F["LeafSet022"], (.44, .47, .36), 560, .070, 14, r, 0, .55))
     # livelli di dettaglio: la copertura non deve calare da lontano, percio' l'alfa salvata e' gia' un po' ammorbidita
-    o = np.concatenate([np.dstack([c, a]) for c, a in Q]); Image.fromarray(b(o), "RGBA").save(f"{PUB}/foglie.webp", quality=80, method=6, exact=True, alpha_quality=85); print("foglie", os.path.getsize(f"{PUB}/foglie.webp") / 1e6, [round(float((a > .45).mean()), 2) for c, a in Q])
+    o = np.concatenate([np.dstack([c, a]) for c, a in Q]); F_ = b(o); Image.fromarray(F_[..., :3]).save(f"{PUB}/foglie.webp", quality=82, method=6); Image.fromarray(F_[..., 3]).save(f"{PUB}/foglie_t.webp", quality=90, method=6); print("foglie", os.path.getsize(f"{PUB}/foglie.webp") / 1e6, [round(float((a > .45).mean()), 2) for c, a in Q])
     p = Image.new("RGB", (2048, 512), (150, 175, 205))
     for i, (c, a) in enumerate(Q): p.paste(Image.fromarray(b(c)), (i * 512, 0), Image.fromarray(b(a)))
     p.save(f"{DATI}/foglie_prova.jpg")

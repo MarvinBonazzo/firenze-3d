@@ -122,7 +122,7 @@ void main(){vec3 c=vC;if(vM==8){vec4 f=foglia(vL);if(f.a<.42)discard;c=f.rgb*mix
 // ---- aloni
 export const VS_ALO = /* glsl */`in vec3 position;in vec4 iK;uniform float uPx;out vec3 vC;out float vF;out vec3 vP;
 void main(){vP=position;float d=length(uCam-position);vec4 q=projectionMatrix*viewMatrix*vec4(position,1.);float s=iK.w*uPx/max(d,1.);
-  vF=min(s/2.2,1.);vF*=vF;vF=max(vF,mix(0.,.95,smoothstep(150.,700.,d))*mix(1.,.6,smoothstep(1800.,7500.,d)));vF*=mix(1.,.62,smoothstep(20.,4.,d));gl_PointSize=clamp(s,mix(1.8,3.3,smoothstep(300.,900.,d))*uPx/900.*mix(1.,.8,smoothstep(2500.,7000.,d)),150.);vC=iK.rgb;if(uLumi<.01)q=vec4(2.,2.,2.,1.);gl_Position=q;}`
+  vF=min(s/2.2,1.);vF*=vF;vF=max(vF,mix(0.,.95,smoothstep(150.,700.,d))*mix(1.,.6,smoothstep(1800.,7500.,d)));vF*=mix(1.,.62,smoothstep(20.,4.,d));gl_PointSize=clamp(s,mix(1.8,3.3,smoothstep(300.,900.,d))*uPx/900.*mix(1.,.8,smoothstep(2500.,7000.,d)),150.);vC=iK.rgb*mix(vec3(1.),vec3(.34,.27,.20),smoothstep(1500.,3800.,d));if(uLumi<.01)q=vec4(2.,2.,2.,1.);gl_Position=q;}`
 export const FS_ALO = /* glsl */`in vec3 vC;in float vF;in vec3 vP;void main(){taglia(vP);vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);if(r>1.)discard;float a=pow(1.-r,3.)*.42+exp(-r*26.)*.9;o=vec4(vC*a*vF*uLumi,1.);}`
 // ---- insegne e binari
 export const VS_INS = /* glsl */`in vec3 position;in vec4 iP;in vec4 iA;out vec3 vP;out vec2 vU;out vec3 vN;flat out float vS;

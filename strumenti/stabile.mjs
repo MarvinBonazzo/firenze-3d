@@ -5,7 +5,7 @@ const notte = process.argv.includes('notte'), q = ['bassa', 'media', 'alta'].fin
 const b = await chromium.launch({ channel: 'chromium', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1200, height: 750 } })
 p.on('pageerror', e => console.log('ERR', e.message.slice(0, 300)))
 await p.goto((process.env.SITO || 'http://localhost:5178/') + '?q=' + q); await p.waitForFunction(() => window.__fz?.ui && document.getElementById('attesa').classList.contains('via'), null, { timeout: 100000 })
-await p.evaluate(n => { const F = window.__fz, T = F.T; F.gioco.fermo = true; if (n) F.atm.vai(true, true)
+await p.evaluate(n => { const F = window.__fz, T = F.T; F.gioco.fermo = true; F.atm.vai(n, true)
   const V = 'in vec3 position;out vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}', H = 'precision highp float;precision highp sampler2D;in vec2 v;out vec4 o;'
   const mk = (fs, u) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, vertexShader: V, fragmentShader: H + fs, uniforms: u })
   const mP = mk('uniform sampler2D d;uniform mat4 inv;uniform vec3 c;void main(){float z=texture(d,v).r;vec4 q=inv*vec4(v*2.-1.,z,1.);vec3 w=q.xyz/q.w;o=vec4(w,z<=1e-6?0.:distance(w,c));}', { d: { value: null }, inv: { value: new T.Matrix4() }, c: { value: new T.Vector3() } }), mC = mk('uniform sampler2D t;void main(){o=vec4(texture(t,v).rgb,1.);}', { t: { value: null } })

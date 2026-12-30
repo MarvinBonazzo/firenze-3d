@@ -50,7 +50,7 @@ float ombraS(vec3 p,vec3 N){
   if(r>0.&&uOmb2R>0.){vec3 c=(uOmb2M*vec4(p+N*(.06+.10*ob),1.)).xyz;float q=max(abs(c.x-.5),abs(c.y-.5));if(q<.5){float w=smoothstep(.5,.44,q)*r;c.z+=uOmbB*1.6;o+=pcf(tOmb2,c,1./1900.)*w;r-=w;}}
   if(r>.001){float s1=1.,b=bordoA(p.xz);
     if(b>1.){vec4 t=textureLod(tLuce,uvA(p.xz+N.xz*1.7),0.);float g=textureLod(tAlt,uvA(p.xz+N.xz*1.7),0.).r+49.;float s=t.r*t.r*100.+g;
-      s1=smoothstep(-.35,.45,p.y+N.y*.35+.12-s);s1=mix(1.,s1,clamp(b/20.,0.,1.));}
+      s1=smoothstep(-.35,.45,p.y+N.y*.35+.12+1.3*step(.3,N.y)*smoothstep(3.,6.,p.y-g)-s);s1=mix(1.,s1,clamp(b/20.,0.,1.));}
     o+=s1*r;}
   return o;}
 // cio' che si specchia in vetri e marmi lucidi: cielo in alto, case di fronte piu' in basso (cv = cielo visibile)

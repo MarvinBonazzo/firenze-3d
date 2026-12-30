@@ -1,10 +1,11 @@
 # Firenze 3D
 
-Il centro di Firenze in 3D nel browser: a piedi o in bici, con il sole o di notte con le luci accese. In scala reale, con i dislivelli veri, fino al panorama di Piazzale Michelangelo.
+Il centro di Firenze in 3D nel browser, anche dal telefono: in bici o in volo sopra i tetti, di notte con le luci accese o con il sole. In scala reale, con i dislivelli veri, fino al panorama di Piazzale Michelangelo.
 
 ![La partenza, tra Battistero e Duomo](immagini/partenza.jpg)
 ![Ponte Vecchio dal fiume](immagini/ponte-vecchio.jpg)
 ![Lo stesso punto di notte](immagini/ponte-vecchio-notte.jpg)
+![In volo sopra i tetti](immagini/volo.jpg)
 ![Il panorama dal Piazzale](immagini/panorama-soleggiato.jpg)
 ![Il panorama di notte](immagini/panorama-notte.jpg)
 ![Piazza della Repubblica](immagini/repubblica.jpg)
@@ -16,23 +17,23 @@ Il centro di Firenze in 3D nel browser: a piedi o in bici, con il sole o di nott
 | Tasto | Cosa fa |
 |---|---|
 | W A S D | Muovi |
-| Shift | Più veloce |
 | Mouse | Guarda intorno |
-| Rotella | Vola sopra i tetti e torna giù |
-| 1 2 | A piedi, in bici |
+| 1 | Vola sopra i tetti |
+| 2 | Torna in bici |
+| Rotella, E, Q | In volo: sali e scendi |
+| Shift | In volo: più veloce |
 | L | Mostra o nasconde il menu dei luoghi |
 | N | Soleggiato o Notte |
-| B | Campanello |
 | V | Prima o terza persona |
 | M | Mappa |
 | P | Foto e link da condividere |
 | Esc | Menu |
 
-Si parte con una corsa guidata in bici, vista da fuori: appena prendi i comandi si passa in prima persona.
+Si parte di notte, in bici, davanti a Duomo e Battistero, con una corsa guidata vista da fuori: appena prendi i comandi si passa in prima persona.
 
 La qualità grafica è automatica: al primo avvio il sito cronometra il dispositivo e sceglie da solo. Si può cambiare dal menu.
 
-Su telefono: levetta a sinistra per muoversi, trascina a destra per guardare, due dita per volare.
+Su telefono: levetta a sinistra per muoversi, trascina a destra per guardare, frecce per salire e scendere in volo. Italiano e inglese si cambiano con i tasti IT ed EN in alto.
 
 ## Aprirlo sul proprio computer
 Serve [Node.js](https://nodejs.org) 22 o successivo.

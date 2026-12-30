@@ -105,7 +105,7 @@ if __name__ == "__main__":
         a = c[..., 3] > .03; i = ndi.distance_transform_edt(~a, return_distances=False, return_indices=True); c = c.copy(); c[..., :3] = c[..., :3][tuple(i)]; return c
     b = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)
     for z, su in ((0, "_g"), (1, "")):
-        Image.fromarray(np.concatenate([b(pieno(q[z][0])) for q in Q]), "RGBA").save(f"{PUB}/finestre{su}.webp", quality=82, method=5, exact=True); Image.fromarray(np.concatenate([b(q[z][1]) for q in Q])).save(f"{PUB}/finestre_m{su}.webp", quality=84, method=5); Image.fromarray(np.concatenate([b(q[z][2]) for q in Q])).save(f"{PUB}/finestre_n{su}.webp", quality=86, method=5)
+        F_ = np.concatenate([b(pieno(q[z][0])) for q in Q]); Image.fromarray(F_[..., :3]).save(f"{PUB}/finestre{su}.webp", quality=84, method=5); Image.fromarray(F_[..., 3]).save(f"{PUB}/finestre_t{su}.webp", quality=92, method=5); Image.fromarray(np.concatenate([b(q[z][1]) for q in Q])).save(f"{PUB}/finestre_m{su}.webp", quality=84, method=5); Image.fromarray(np.concatenate([b(q[z][2]) for q in Q])).save(f"{PUB}/finestre_n{su}.webp", quality=86, method=5)
     big = Image.new("RGB", (W * 8, H * 4), (214, 184, 134))
     for i, q in enumerate(Q): im = Image.fromarray(b(q[1][0]), "RGBA"); big.paste(im, ((i % 8) * W, (i // 8) * H), im); big.paste(Image.fromarray(b(q[1][2])), ((i % 8) * W, (i // 8 + 2) * H))
     big.save(f"{DATI}/finestre_prova.png"); print({f: round(os.path.getsize(f"{PUB}/{f}.webp") / 1e6, 2) for f in ("finestre", "finestre_m", "finestre_n", "finestre_g", "finestre_m_g", "finestre_n_g")})

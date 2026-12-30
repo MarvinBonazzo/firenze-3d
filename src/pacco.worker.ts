@@ -34,28 +34,23 @@ export async function leggi(url: string) {
   if (a.p && a.n && a.u) { a.p = largo(a.p, Int16Array); a.n = largo(a.n, Int8Array) }
   return { m: t.m, a }
 }
-async function strisce(id: number, url: string, h: number, lw = 0) {
+/** foglio di riquadri w x h -> un blocco di pixel per riquadro. I colori non hanno trasparenza: l'eventuale maschera e' un'immagine a parte, che diventa il quarto canale.
+ *  Cosi' basta il canvas 2D: niente contesti WebGL in piu' e nessun limite sulle dimensioni (molti telefoni si fermano a 4096 punti e annerivano i muri) */
+async function strisce(id: number, url: string, h: number, lw = 0, maschera = '') {
   try {
-    const r = await fetch(url); if (!r.ok) throw new Error(r.status + ' ' + url)
-    const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), w = lw || b.width, R = b.height / h, n = R * b.width / w, l: Uint8Array[] = []
-    // si passa da WebGL e non dal canvas 2D, che rovinerebbe i colori sotto le zone trasparenti. Il foglio si carica intero e si leggono i riquadri:
-    // ritagliarlo con createImageBitmap non va bene, perche' Firefox darebbe sempre il primo riquadro
-    const gl = new OffscreenCanvas(1, 1).getContext('webgl2'); if (!gl) throw new Error('niente webgl nel worker')
-    const intero = Math.max(b.width, b.height) <= gl.getParameter(gl.MAX_TEXTURE_SIZE), t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.bindFramebuffer(gl.FRAMEBUFFER, f)
-    if (intero) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0) }
-    const C = intero ? null : new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true })!
-    for (let i = 0; i < n; i++) {
-      const x = Math.floor(i / R) * w, y = (i % R) * h; let o = new Uint8Array(w * h * 4)
-      if (C) { C.clearRect(0, 0, w, h); C.drawImage(b, x, y, w, h, 0, 0, w, h); o = new Uint8Array(C.getImageData(0, 0, w, h).data.buffer) } else gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, o)
-      if (!lw || o.some((v, i) => v > 12 && (i & 3) < 3)) l.push(o)        // i riquadri vuoti in fondo al foglio non contano
-    }
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
-    b.close(); (self as any).postMessage([id, { m: null, a: { l } }], l.map(x => x.buffer))
+    const apri = async (u: string) => { const r = await fetch(u); if (!r.ok) throw new Error(r.status + ' ' + u); return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }) }
+    const [b, k] = await Promise.all([apri(url), maschera ? apri(maschera) : null]), w = lw || b.width, R = b.height / h, n = R * b.width / w, l: Uint8Array[] = [], s = k ? k.width / b.width : 1
+    const C = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true }); if (!C) throw new Error('niente canvas nel worker')
+    const leggi = (q: ImageBitmap, x: number, y: number, f: number) => { C.drawImage(q, x * f, y * f, w * f, h * f, 0, 0, w, h); return new Uint8Array(C.getImageData(0, 0, w, h).data.buffer) }
+    for (let i = 0; i < n; i++) { const x = Math.floor(i / R) * w, y = (i % R) * h, o = leggi(b, x, y, 1); if (k) { const m = leggi(k, x, y, s); for (let j = 0; j < o.length; j += 4) o[j + 3] = m[j] } l.push(o) }
+    const vuoto = (o: Uint8Array) => { let s = 0, n = 0; for (let j = 0; j < o.length; j += 4 * 7) { s += o[j] + o[j + 1] + o[j + 2]; n++ } return s / n < 9 }
+    if (lw) while (l.length > 1 && vuoto(l[l.length - 1])) l.pop()          // le caselle vuote in fondo al foglio non contano
+    b.close(); k?.close(); (self as any).postMessage([id, { m: null, a: { l } }], l.map(x => x.buffer))
   } catch (x) { (self as any).postMessage([id, null, String(x)]) }
 }
 self.onmessage = async (e: MessageEvent) => {
-  const [id, url, h, w] = e.data
-  if (h) return strisce(id, url, h, w)
+  const [id, url, h, w, m] = e.data
+  if (h) return strisce(id, url, h, w, m)
   try { const r = await leggi(url); (self as any).postMessage([id, r], Object.values(r.a).map((x: any) => x.buffer)) }
   catch (x) { (self as any).postMessage([id, null, String(x)]) }
 }
