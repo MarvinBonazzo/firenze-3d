@@ -1,0 +1,22 @@
+{
+  "name": "firenze-3d",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Il centro di Firenze in 3D nel browser: a piedi, in bici o in auto, di giorno e di notte.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "foto": "node strumenti/foto.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
