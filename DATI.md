@@ -55,18 +55,20 @@ Su Wikimedia Commons ci sono anche scansioni complete del David e di opere di Do
 
 **Ponti.** Asse, larghezza e quota vengono dai dati comunali e dal LiDAR; le arcate sono modellate a mano. Per Ponte San Niccolò ho seguito le misure di [Structurae](https://structurae.net/en/structures/san-niccolo-bridge): arcata unica di 87,5 m, lunghezza 132 m.
 
+**Ponte Vecchio.** Arcate, piloni, altezza e sporgenza delle botteghe vengono dal LiDAR 2023; i due fronti sul fiume sono due foto di Zairon (Wikimedia Commons, CC BY 4.0), una per lato, raddrizzate. L'interno del Corridoio e i tetti sono modellati a mano.
+
 **Cosa non ho trovato.** Nel catalogo non risulta un livello separato dei gradini né uno dei lampioni comunali: per le scale ho usato OpenStreetMap, per i lampioni la distribuzione descritta sopra.
 
 ## Il percorso in bici
-Lungarno > Via Por Santa Maria > Piazza della Repubblica > Duomo > Via dei Calzaiuoli > Signoria > Uffizi > Ponte Vecchio > lungarni d'Oltrarno > Viale Michelangiolo > Piazzale. Controllato su OpenStreetMap: 5,4 km, tutti collegati. Due avvertenze reali:
+Battistero > Duomo > Via Roma > Piazza della Repubblica > Via Orsanmichele > Via dei Calzaiuoli > Signoria > Uffizi > Ponte Vecchio > lungarni d'Oltrarno > Viale Michelangiolo > Piazzale. Controllato su OpenStreetMap: 4,8 km, tutti collegati. Due avvertenze reali:
 - alcuni tratti sono "bici a mano": circa 20 m di Via dei Calzaiuoli, parte di Piazza della Signoria, il centro di Ponte Vecchio e i raccordi sul Piazzale;
-- sono in senso contrario a quello dei veicoli circa 165 m di lungarno, tra gli Uffizi e Ponte Vecchio, e parte di Via Por Santa Maria, Piazza del Mercato Nuovo e Via Roma.
+- sono in senso contrario a quello dei veicoli circa 165 m di lungarno, tra gli Uffizi e Ponte Vecchio.
 
 ## Schede delle campane
 Testi scritti per questo progetto. Date e fatti sono stati controllati su più pagine (Visit Tuscany, Italia.it, Gallerie degli Uffizi, Musei del Bargello, Museo Galileo, Ministero della Cultura, Santa Maria Novella, Wikipedia). Dove le fonti non concordano ho evitato la data precisa: è il caso dell'arrivo degli orafi sul Ponte Vecchio (1593, 1594 o 1595) e della copia del David al Piazzale (1873 o 1875).
 
 ## Rilanciare la preparazione
 Serve Python con `numpy scipy rasterio shapely pyshp pyproj pillow requests opencv-python numba mapbox_earcut fast-simplification scikit-image`. Dalla cartella `scripts/`, in quest'ordine:
-`00` `01` `02` (scaricano) → `03` terreno → `16` foto aeree → `17` facciate → `18` foto dei monumenti → `04` tetti → `05` edifici → `06` suolo → `11` monumenti → `13` muri → `07` oggetti → `08` luce → `09` texture → `10` finestre → `15` cielo e foglie → `14` mappa → `20` compressione delle immagini → `12` esporta → `19` crediti delle foto. Prima di `11` si scaricano le scansioni delle statue (`statue_scarica.py`) e si preparano (`statue.py`).
+`00` `01` `02` (scaricano) → `03` terreno → `16` foto aeree → `17` facciate → `18` foto dei monumenti → `04` tetti → `05` edifici → `06` suolo → `11` monumenti → `13` muri → `07` oggetti → `08` luce → `09` texture → `10` finestre → `15` cielo e foglie → `14` mappa → `20` compressione delle immagini → `12` esporta (chiama `percorribile.py`, che ricava dove si può passare) → `07` di nuovo, per scostare la corsa guidata dai muri → `08` → `12` → `19` crediti delle foto. Prima di `11` si scaricano le scansioni delle statue (`statue_scarica.py`) e si preparano (`statue.py`).
 
 Le foto di Wikimedia Commons vanno messe a mano in `dati/foto/`: titolo, autore, licenza e pagina di ognuna sono in `src/foto.ts` e nei Crediti del sito. Gli strumenti in `scripts/facciate/` vengono da un altro progetto dello stesso autore, `permesso-gioco`; le foto sono state riscaricate dagli originali.

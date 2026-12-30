@@ -1,5 +1,5 @@
 """Terreno come viene disegnato: vicino ai muri la rampa di traverso, larga tre o quattro metri nel rilievo a maglie di un metro, diventa uno scalino"""
-import pickle, numpy as np
+import os, pickle, numpy as np
 from scipy import ndimage as ndi
 from comune import cache, CACHE, VW, VH, VX0, VN1
 def spallette(t, acqua):
@@ -23,5 +23,18 @@ def terreno_netto():
     q_ = lambda k: t[np.clip(np.round(w_[:, 0] + u_[:, 0] * k).astype(int), 0, VH - 1), np.clip(np.round(w_[:, 1] + u_[:, 1] * k).astype(int), 0, VW - 1)]; alto = np.maximum(q_(5), q_(6.5)) > np.maximum(q_(-5), q_(-6.5)) + 1.5; terra[r_[alto], c_[alto]] = True
     # le celle coperte solo dal margine del muro, dalla parte della strada, seguono la strada: altrimenti nelle svolte resta una buca accanto al parapetto
     dentro_ = features.rasterize([(P, 1) for P in S.values()], (VH, VW), transform=tr).astype(bool); orlo = m & ~dentro_ & (str_ - t > .05) & (str_ - t < 9); k_ = ndi.convolve(terra.astype(np.int16), np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]], np.int16)); orlo &= k_ >= 1; terra |= orlo
-    t = np.where(terra, str_, t).astype(np.float32)
-    return t, sel | terra
+    t = np.where(terra, str_, t).astype(np.float32); te = testate(t)
+    return t, sel | terra | te
+def testate(t):
+    """imbocchi dei ponti: nel rilievo il terreno crolla qualche metro prima che cominci il ponte, e li' si apriva una fossa. La strada arriva fin sotto l'impalcato. Cambia t sul posto"""
+    f = f"{CACHE}/collisioni_extra.pkl"; tot = np.zeros(t.shape, bool)
+    if not os.path.exists(f): return tot
+    r, c = np.mgrid[0:VH, 0:VW]; X, N = c + .5 + VX0, VN1 - r - .5
+    for P, q in pickle.load(open(f, "rb"))["impalcati"]:
+        if not isinstance(q, tuple): continue
+        a, u, S, Z = q; L = S[-1]; P = np.asarray(P, float); hw = np.hypot(*(P[0] - P[3])) / 2; nr = np.array([u[1], -u[0]]); m = (abs(X - a[0] - u[0] * L / 2) < L / 2 + 30) & (abs(N - a[1] - u[1] * L / 2) < L / 2 + 30); i = np.nonzero(m); x, n = X[i], N[i]
+        for verso in (0, 1):
+            s = (x - a[0]) * u[0] + (n - a[1]) * u[1]; d = (x - a[0]) * nr[0] + (n - a[1]) * nr[1]; s = L - s if verso else s; k = (s > -6) & (s < 2.6) & (abs(d) <= hw + .4)
+            o = (a + u * L if verso else a)[:, None] + (u if verso else -u)[:, None] * 6 + nr[:, None] * np.clip(d[k], -hw + .5, hw - .5)[None]; z0 = np.median([t[np.clip((VN1 - o[1] - e * (u[1] if verso else -u[1])).astype(int), 0, VH - 1), np.clip((o[0] + e * (u[0] if verso else -u[0]) - VX0).astype(int), 0, VW - 1)] for e in (0, 1, 2)], 0)          # quota della strada sei metri prima
+            zp = np.interp(np.clip(L - s[k] if verso else s[k], 0, L), S, Z) - .05; w = np.clip((s[k] + 6) / 4.4, 0, 1); z = z0 + (zp - z0) * w; j = (i[0][k], i[1][k]); su = t[j] < z - .02; t[j] = np.where(su | (s[k] > -.6), np.where(s[k] > -.6, z, np.maximum(t[j], z)), t[j]); tot[j] = True
+    return tot

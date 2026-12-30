@@ -31,6 +31,9 @@ for v in G['vie']:
     P = nd[v[7]]; i, j = np.clip((VN1 - P[:, 1]).astype(int), 0, PZ.shape[0] - 1), np.clip((P[:, 0] - VX0).astype(int), 0, PZ.shape[1] - 1)
     if PZ[i, j].any(): L_.append(LineString(P).buffer(3.6, cap_style=2))
 r_ = features.rasterize([(p, 1) for p in L_], (H2, W2), transform=from_origin(VX0, VN1, .5, .5)).astype(bool); q_ = r_ & PZ2 & (c == 0); c[q_] = 3; print('carreggiata ripristinata sui ponti:', int(q_.sum() / 4), 'm2')
+# l'ultima parola spetta ai muri disegnati e a cio' che si raggiunge davvero a piedi
+from scalini import terreno_netto; from percorribile import finale
+np.save(f'{CACHE}/collisioni_prima.npy', c); T_, SEL_ = terreno_netto(); prima_ = (c != 1).sum() / 4; c, *_ = finale(c, T_, np.load(f'{CACHE}/alti.npz')['h']); print('percorribile', prima_, '->', (c != 1).sum() / 4, 'm2')
 h, w = c.shape; c = c.reshape(h, w // 4, 4); q = c[..., 0] | c[..., 1] << 2 | c[..., 2] << 4 | c[..., 3] << 6
 scrivi(f'{PUB}/collisioni.fz', {'c': q.astype(np.uint8)}, {'w': w, 'h': h})
 # superfici calpestabili sopra il terreno (ponti, pedane), ritagliate in riquadri
@@ -41,7 +44,7 @@ for i, s in enumerate(ndi.find_objects(L)):
 scrivi(f'{PUB}/impalcati.fz', A, {'r': M}); print(len(M), 'impalcati')
 print({n: os.path.getsize(f'{PUB}/{n}') for n in ('indice.json', 'collisioni.fz')})
 # terreno disegnato, con lo scalino netto ai piedi dei muri
-from comune import cache, VW, VH; from scalini import terreno_netto
+from comune import cache, VW, VH
 LIV = (45.82, 41.60, 36.82)      # come in 03_terreno.py
-t, sel = terreno_netto()
+t, sel = T_, SEL_
 n = scrivi(f'{PUB}/terreno.fz', {'h': (np.round(t / .05).astype(np.uint16), 'dds')}, {'x0': VX0, 'n1': VN1, 'w': VW, 'h': VH, 'p': 1, 's': .05, 'liv': LIV}); print('terreno', round(n / 1e6, 2), 'MB; celle corrette', int(sel.sum()))

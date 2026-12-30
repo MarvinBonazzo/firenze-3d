@@ -45,3 +45,11 @@ for n0, sg in ((21.55, 1), (-22.85, -1)):           # finestroni dei fianchi del
     for j in range(4): c = L * (j + .5) / 4; x0 = a[0] - sg * (c - 5.9 * k); PIANI.append(("camp_a", "duomo", (x0, n0), (x0 - sg * 15.9 * k, n0), Z0 + 9 - 1.4 * k, Z0 + 9 + 55.6 * k, dict(cos=.9, dentro=-.1, fuori=.6, s0=3.9 * k, s1=7.9 * k, da=Z0 + 8.9, fino=Z0 + 24.2)))
 MURO_ = ("pv", (28.5, 14.5, 33.9, 21.0))          # un pezzo di muro pulito di Palazzo Vecchio, per gli altri suoi lati e la torre
 POLI_ = ("camp_b", [(2.25, 20.15, 4.25, 24.6), (5.62, 20.15, 7.18, 24.6), (8.64, 20.15, 10.26, 24.6), (11.65, 20.15, 13.55, 24.6)])          # specchiature di marmo da ripetere sugli altri muri della stessa scuola
+# Ponte Vecchio: i due lati interi, ognuno in un livello solo (due meta' una sopra l'altra). Asse, metri da nord a sud, come in 11_monumenti.py; scala dalle aperture del rilievo laser
+_k = 3840 / 1960; _Pa, _Pb = (-194.4, -528.0), (-245.2, -632.0); _Pl = math.hypot(_Pb[0] - _Pa[0], _Pb[1] - _Pa[1]); _Pt = ((_Pb[0] - _Pa[0]) / _Pl, (_Pb[1] - _Pa[1]) / _Pl); _PW = lambda s, d: (_Pa[0] + _Pt[0] * s + _Pt[1] * d, _Pa[1] + _Pt[1] * s - _Pt[0] * d)
+_xe, _ye = lambda s: (815 - (s - 61.8) * 18.4) * _k, lambda z: 962 + (30 + (62 - z) * 18.4) * _k
+_xo, _yo = lambda s: (860 + (s - 44.3) * 14.15) * _k, lambda z: 886 + (61 + (62 - z) * 14.15) * _k
+FRONTI["pvecchio_o"] = dict(foto="Firenze_Ponte_Vecchio_Lato_Est_20", W=96.0, H=21.0, doppio=1, m=R4(96, 0, 21), px=[(_xo(2.3), _yo(41.5)), (_xo(98.3), _yo(41.5)), (_xo(98.3), _yo(62.5)), (_xo(2.3), _yo(62.5))], chiaro=.36, pari=.3, satura=.80, tinta=(1., 1., 1.02))
+FRONTI["pvecchio_e"] = dict(foto="Firenze_Ponte_Vecchio_Lato_Est_07", W=96.0, H=21.0, doppio=1, m=R4(96, 0, 21), px=[(_xe(98.3), _ye(41.5)), (_xe(2.3), _ye(41.5)), (_xe(2.3), _ye(62.5)), (_xe(98.3), _ye(62.5))], chiaro=.40, pari=.15, satura=.95, tappa=[((84.0, 7.3, 96.0, 20.9), (2.2, 7.6, 1)), ((86.5, 0, 91.5, 7.4), (26.0, .2, 1)), ((91.2, 0, 96.0, 7.4), (26.0, .2, 1))])
+for _i, (_s0, _s1) in enumerate(((2.3, 50.3), (50.3, 98.3))): PIANI.append(("pvecchio_o", "pontevecchio", _PW(_s0, 11.0), _PW(_s1, 11.0), 41.5, 62.5, dict(mano=1, parte=_i)))
+for _i, (_s0, _s1) in enumerate(((98.3, 50.3), (50.3, 2.3))): PIANI.append(("pvecchio_e", "pontevecchio", _PW(_s0, -11.0), _PW(_s1, -11.0), 41.5, 62.5, dict(mano=1, parte=_i)))

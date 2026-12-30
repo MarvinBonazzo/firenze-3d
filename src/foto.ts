@@ -96,6 +96,18 @@ export const FOTO: [string, string, string, string][] = [
     "https://commons.wikimedia.org/wiki/File:Firenze_Piazza_di_Santa_Maria_Novella_13.jpg"
   ],
   [
+    "Firenze Ponte Vecchio Lato Est 07",
+    "Zairon",
+    "CC BY 4.0",
+    "https://commons.wikimedia.org/wiki/File:Firenze_Ponte_Vecchio_Lato_Est_07.jpg"
+  ],
+  [
+    "Firenze Ponte Vecchio Lato Est 20",
+    "Zairon",
+    "CC BY 4.0",
+    "https://commons.wikimedia.org/wiki/File:Firenze_Ponte_Vecchio_Lato_Est_20.jpg"
+  ],
+  [
     "Firenze, colonna dell'abbondanza (o della dovizia), 00",
     "Sailko",
     "CC BY 3.0",

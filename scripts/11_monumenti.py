@@ -5,6 +5,7 @@ from comune import *
 from modello import *
 from pacco import scrivi
 from chiese import *
+from shapely.ops import unary_union
 from shapely.geometry import LineString, Point, box
 ter = T5.Terreno(); IMP = json.load(open(f"{CACHE}/impronte.json"))
 g_ = lambda x, n: float(ter(x, n))
@@ -12,6 +13,7 @@ _TR = pyproj.Transformer.from_crs(4326, 25832, always_xy=True)
 def _metri(lon, lat): x, n = _TR.transform(lon, lat); return x - E0, n - N0
 LUMI = []          # lampade dei loggiati: solo per la luce precalcolata
 LIBERO, BLOCCO, IMPALCATI = [], [], []           # correzioni alle collisioni e superfici calpestabili sopra il terreno
+from shapely.ops import unary_union
 FATTI = {}
 def monumento(f): FATTI[f.__name__] = f; return f
 Mo.statua = lambda s, x, n, z, h, m=STATUA, ang=0., w=0, det=True: figura(s, x, n, z, h, m, ang + 90, w)
@@ -318,7 +320,7 @@ def lanzi():
     # gradini e leoni
     m = (a + b) / 2 + nr * .1
     for k in range(6): r = np.array([m - t * 5 + nr * (2.2 - k * .36), m + t * 5 + nr * (2.2 - k * .36), m + t * 5 - nr * .2, m - t * 5 - nr * .2]); M.prisma(r, z - .4, z + .17 * (k + 1), LASTRE, LASTRE)
-    IMPALCATI.append((np.array([d, c, b, a]), zp)); IMPALCATI.append((np.array([m - t * 5 - nr * .2, m + t * 5 - nr * .2, m + t * 5 + nr * 1.1, m - t * 5 + nr * 1.1]), z + .6))
+    IMPALCATI.append((np.array([d, c, b, a]), zp)); [IMPALCATI.append((np.array([m - t * 5 + nr * u_, m + t * 5 + nr * u_, m + t * 5 + nr * v_, m - t * 5 + nr * v_]), z + h_)) for u_, v_, h_ in ((-.2, 1.25, .70), (1.25, 2.4, .34))]
     LIBERO.append([d + nr * 1.8 + t, c + nr * 1.8 - t * .4, b, a + t]); LIBERO.append([m - t * 5 - nr * 2, m + t * 5 - nr * 2, m + t * 5 + nr * 3, m - t * 5 + nr * 3])
     an = math.degrees(math.atan2(nr[1], nr[0]))
     for s in (-1, 1): p = m + t * 6.1 * s + nr * .6; M.scatola(p, an, 2.5, 1.2, z, z + 1.5, MARMO); M.scatola(p, an, 2.7, 1.4, z + 1.35, z + 1.5, MARMO); M.scan("leone", *p, z + 1.5, 1.3, an, 0, sx=s); BLOCCO.append(rettangolo(p, an, 2.5, 1.2))
@@ -360,8 +362,8 @@ def uffizi():
     # testata verso l'Arno: serliana aperta, e tutto il fronte sul lungarno sul filo vero del rilievo
     a, b = U[20], U[22]; L = lung(a, b); t = (b - a) / L; nr = np.array([t[1], -t[0]]); zc = z + 6.1; T5_ = 75.6
     F1, F4 = U[1], U[4]; Lf = lung(F1, F4); tf = (F4 - F1) / Lf; nf = np.array([tf[1], -tf[0]]); sul = lambda p: F1 + tf * ((p - F1) @ tf); a2, b2 = sul(a), sul(b); sb, sa = (b2 - F1) @ tf, (a2 - F1) @ tf; cm = (sa + sb) / 2
-    ape = lambda c: [("arco", c, z + .1, 5.4, 12.0, None, 1.0)] + [("rett", c + e * 4.75, z + .1, 2.2, 6.0, None, 1.0) for e in (-1, 1)]; alte = lambda c, n_, l_: [("rett", c + l_ * ((j + .5) / n_ - .5), z + 19.8, 2.0, 3.6, VETRATA, .5, SERENA) for j in range(n_)]
-    M.muro(a, b, z - 1, T5_, SERENA, ape(L / 2) + alte(L / 2, 5, L)); c1, c2 = F1 + tf * (sb + .0), F1 + tf * sa
+    ape = lambda c, g=0.: [("arco", c, z + .1 - g, 5.4, 12.0 + g, None, 1.0)] + [("rett", c + e * 4.75, z + .1 - g, 2.2, 6.0 + g, None, 1.0) for e in (-1, 1)]; alte = lambda c, n_, l_: [("rett", c + l_ * ((j + .5) / n_ - .5), z + 19.8, 2.0, 3.6, VETRATA, .5, SERENA) for j in range(n_)]
+    M.muro(a, b, z - 1.4, T5_, SERENA, ape(L / 2, .95) + alte(L / 2, 5, L)); c1, c2 = F1 + tf * (sb + .0), F1 + tf * sa
     M.muro(c1, c2, z - 6, T5_, SERENA, ape((sa - sb) / 2) + alte((sa - sb) / 2, 5, sa - sb))
     for e in (-1, 1):          # colonne doriche ai lati dell'arco e busto di Cosimo sopra la serliana
         for lato_ in (-1, 1): q_ = c1 + tf * ((sa - sb) / 2 + e * 3.15) + nf * .1; M.scatola(q_, math.degrees(math.atan2(tf[1], tf[0])), .75, .5, z + .1, z + 6.1, SERENA); break
@@ -435,52 +437,106 @@ def vespucci(): return ponte("vespucci", (-1008.0, -92.5), (-1095.2, -231.0), 19
 def sanniccolo(): return ponte("sanniccolo", (1240.5, -827.5), (1222.4, -958.6), 21.4, 1, 22.4, MARMO, .9, (120, 14), piano=50, forma="piatto", zacqua=45.8)[0]
 @monumento
 def pontevecchio():
-    a, b = np.array([-194.4, -528.0]), np.array([-245.2, -632.0]); L = lung(a, b); t = (b - a) / L; nr = np.array([t[1], -t[0]])    # nr guarda a ovest (valle)
-    S = np.linspace(0, L, 61); Z = np.interp(S / L, [0, .12, .3, .5, .7, .88, 1], [48.5, 48.9, 49.9, 50.35, 49.9, 48.7, 48.1]); M, *_ = ponte("pontevecchio", a, b, 17.0, 3, 6.6, CONCI, 1.3, (165, 18), forma="arco", S_Z=(S, Z, t, nr), alto=.02); top = lambda s: float(np.interp(s, S, Z)); W = lambda s, d: a + t * s + nr * d
-    rng = np.random.default_rng(5); hv = 4.6; VETR = json.load(open(f"{CACHE}/botteghe.json")) if os.path.exists(f"{CACHE}/botteghe.json") else []; VETR = VETR or [["", 3.6]]; uso = [0] * len(VETR)
+    """rifatto bottega per bottega: quote e sporgenze dal rilievo laser, larghezze e altezze dalle due foto frontali raddrizzate (s = metri da nord a sud, d = metri dall'asse, positivi verso valle)"""
+    a, b = np.array([-194.4, -528.0]), np.array([-245.2, -632.0]); L = lung(a, b); t = (b - a) / L; nr = np.array([t[1], -t[0]]); W = lambda s, d: a + t * s + nr * d; Z0A = 41.6
+    S = np.linspace(0, L, 61); Z = np.interp(S / L, [0, .12, .3, .5, .7, .88, 1], [48.5, 48.9, 49.9, 50.35, 49.9, 48.7, 48.1]); top = lambda s: float(np.interp(s, S, Z)); M = Mo("pontevecchio", *((a + b) / 2), Z0A, (165, 18)); rng = np.random.default_rng(5)
+    J = [60 + i for i, p in enumerate(PIANI) if p["m"] == "pontevecchio"]; FOTO_ = {1: [(-99, 2.3, INTON), (2.3, 50.3, J[0]), (50.3, 98.3, J[1]), (98.3, 999, INTON)], -1: [(-99, 2.3, INTON), (2.3, 50.3, J[3]), (50.3, 98.3, J[2]), (98.3, 999, INTON)]}
+    hv, DW, DE, CW, CE, c0, c1 = 4.6, 9.6, -10.9, -5.0, -10.9, 43.95, 62.0; box_ = lambda s0, z0, s1, z1: Polygon([(s0, z0), (s1, z0), (s1, z1), (s0, z1)])
+    def faccia(P, d, sg, mat=None):
+        """parete parallela al fiume, sagoma P in (s, quota), alla distanza d; senza materiale prende la foto del suo lato"""
+        for lo, hi, m in (FOTO_[sg] if mat is None else [(-99, 999, mat)]):
+            G = P.intersection(box_(lo, 0, hi, 99))
+            for g in getattr(G, "geoms", [G]):
+                if g.geom_type != "Polygon" or g.area < 1e-3: continue
+                g = orient(Polygon([(sg * x, y) for x, y in g.exterior.coords], [[(sg * x, y) for x, y in i.coords] for i in g.interiors])); R = [np.array(g.exterior.coords)[:-1]] + [np.array(i.coords)[:-1] for i in g.interiors]; V = np.concatenate(R)
+                I = earcut.triangulate_float64(V, np.cumsum([len(r) for r in R]).astype(np.uint32)); M.tri(np.array([[*W(sg * x, d), y] for x, y in V]), np.c_[V[:, 0], V[:, 1] - Z0A], m, I, np.array([nr[0] * sg, nr[1] * sg, 0.]))
+    # tre arcate ribassate misurate sulle foto, piloni a punta
+    ARC = [(7.6, 32.8, 44.9, 48.35), (39.7, 66.3, 45.1, 49.0), (73.1, 98.3, 44.9, 48.4)]
+    def arco_(s0, s1, zi, zc, n=18): h = zc - zi; r = ((s1 - s0) ** 2 / 4 + h * h) / (2 * h); m = (s0 + s1) / 2; x = np.linspace(s0, s1, n + 1); return np.c_[x, np.sqrt(np.maximum(r * r - (x - m) ** 2, 0)) - r + zc]
+    corpo = Polygon([(0, Z0A - 3), (L, Z0A - 3)] + [(s, top(s)) for s in np.linspace(L, 0, 41)])
+    for q in ARC: A_ = arco_(*q); corpo = corpo.difference(Polygon([(q[0], Z0A - 4), *A_, (q[1], Z0A - 4)]))
+    for sg, d in ((1, DW), (-1, DE)):
+        for lo, hi, mm in ((-9, 2.3, CONCI), (2.3, 98.3, None), (98.3, 999, CONCI)): faccia(corpo.intersection(box_(lo, 0, hi, 99)), d, sg, mm)
+    for q in ARC:
+        A_ = np.r_[[[q[0], Z0A - 3]], arco_(*q), [[q[1], Z0A - 3]]]
+        for (s0, z0), (s1, z1) in zip(A_[:-1], A_[1:]): M.quad([*W(s0, DW), z0], [*W(s0, DE), z0], [*W(s1, DE), z1], [*W(s1, DW), z1], CONCI)
+    def spigolo(s0, z0, d0, s1, z1, d1, sg):
+        """faccia verticale obliqua di un pilone, con la foto"""
+        P = [(s0, d0), (s1, d1)] if sg > 0 else [(s1, d1), (s0, d0)]; m = [m for lo, hi, m in FOTO_[sg] if lo <= (s0 + s1) / 2 < hi][0]; (sa, da), (sb, db) = P; M.quad([*W(sa, da), z0], [*W(sb, db), z0], [*W(sb, db), z1], [*W(sa, da), z1], m)
+    for s0, s1 in ((32.75, 39.7), (66.25, 73.1)):
+        for sg, d, dp in ((1, DW, 14.6), (-1, DE, -15.6)):
+            sm = s0 + (s1 - s0) * (.40 if sg > 0 else .54); zt = 49.75 if sg > 0 else 49.2; m = d + sg * 1.2; spigolo(s0, Z0A - 3, m, sm, zt, dp, sg); spigolo(sm, Z0A - 3, dp, s1, zt, m, sg)
+            for x, k in ((s0, -1), (s1, 1)): P = (W(x, d), W(x, m)) if k * sg < 0 else (W(x, m), W(x, d)); M.muro(*P[::-1], Z0A - 3, zt, CONCI)
+            R = [W(s0, d), W(s0, m), W(sm, dp), W(s1, m), W(s1, d)]; M.piano(R, zt, CONCI)
+    for s0, s1 in zip(S[:-1], S[1:]): M.quad([*W(s0, DW), top(s0)], [*W(s1, DW), top(s1)], [*W(s1, DE), top(s1)], [*W(s0, DE), top(s0)], LASTRE, [[s0, DW], [s1, DW], [s1, DE], [s0, DE]])
+    IMPALCATI.append((np.array([W(-1, DW), W(L + 1, DW), W(L + 1, DE), W(-1, DE)]), (a, t, S, Z))); LIBERO.append([W(-3, hv - .15), W(L + 3, hv - .15), W(L + 3, -hv + .15), W(-3, -hv + .15)]); LIBERO.append([W(c0 + .3, DW - .55), W(c1 - .3, DW - .55), W(c1 - .3, 4), W(c0 + .3, 4)])
+    # ---- lato strada: le vetrine vere degli orafi
+    VETR = json.load(open(f"{CACHE}/botteghe.json")) if os.path.exists(f"{CACHE}/botteghe.json") else []; VETR = VETR or [["", 3.6]]; uso = [0] * len(VETR)
     def fronte(A, B, z, zt):
-        """fronte sulla via: una bottega fotografata dopo l'altra, poi intonaco fino alla gronda"""
+        """una bottega fotografata dopo l'altra, poi intonaco fino alla gronda"""
         l = lung(A, B); n = max(1, round(l / 4.0)); w = l / n; hh = min(5.3, zt - z); t_ = (B - A) / l; o = np.array([t_[1], -t_[0]])
         for j in range(n):
             c = [(abs(math.log(v[1] / w)) + .30 * uso[i] + .15 * rng.random(), i) for i, v in enumerate(VETR)]; i = min(c)[1]; uso[i] += 1; P, Q = A + t_ * w * j, A + t_ * w * (j + 1); N = np.array([o[0], o[1], 0.])
             M.tri([[*P, z], [*Q, z], [*Q, z + hh], [*P, z + hh]], [[0, 0], [w, 0], [w, hh], [0, hh]], BOTTEGA, [0, 1, 2, 0, 2, 3], N, extra=(int(w * 20), 106, i))
         M.muro(A, B, z - .6, z + .02, PIETRA)
         if zt - z > 5.35: M.muro(A, B, z + 5.3, zt, INTON, [("rett", w * (j + .5), z + 5.75, .95, min(1.25, zt - z - 6.1), VETRATA, .2, SERENA) for j in range(n)] if zt - z > 6.9 else ())
-        # tettoia di legno e coppi sopra le vetrine
         zz = z + min(hh, 5.3) - .12; e = o * .62; M.quad([*(A + e), zz - .16], [*(B + e), zz - .16], [*B, zz + .14], [*A, zz + .14], COPPI); M.quad([*A, zz + .06], [*B, zz + .06], [*(B + e), zz - .2], [*(A + e), zz - .2], LEGNO); M.quad([*(A + e), zz - .22], [*(B + e), zz - .22], [*(B + e), zz - .14], [*(A + e), zz - .14], LEGNO)
-    IMPALCATI.pop(); IMPALCATI.append((np.array([W(-1, 9), W(L + 1, 9), W(L + 1, -9), W(-1, -9)]), (a, t, S, Z))); LIBERO.pop(); LIBERO.append([W(-3, hv - .15), W(L + 3, hv - .15), W(L + 3, -hv + .15), W(-3, -hv + .15)]); c0, c1 = L * .40, L * .565; LIBERO.append([W(c0 + .3, 8.1), W(c1 - .3, 8.1), W(c1 - .3, 4), W(c0 + .3, 4)])
-    def bottega(s0, s1, d, zt, est, profondo):
-        """d = +1 lato ovest, -1 lato est. Fronte sulla via, retro a sbalzo sul fiume su mensole."""
-        z = top((s0 + s1) / 2); w = [5, 4, 0, 7, 11, 2, 13, 8, 9][int(rng.integers(9))]; M.w = w; f, r = hv * d, (hv + profondo) * d; A, B = (W(s0, f), W(s1, f)) if d < 0 else (W(s1, f), W(s0, f)); l = s1 - s0
-        nv = max(1, int(round(l / 2.9))); F = [("arco" if rng.random() < .35 else "rett", l * (j + .5) / nv, z + .55, l / nv * .82, 2.35, ACCESA, .35, LEGNO) for j in range(nv)]
-        A_, B_ = A, B; fronte(A, B, top((s0 + s1) / 2), zt if d > 0 else min(zt, z + 6.6))
-        C, D = (W(s0, r), W(s1, r)); zb = z - .9; C, D = (C, D) if d > 0 else (D, C); nf = max(1, int(l / 2.6)); rows = [z + .9] + ([z + 3.9] if zt - z > 6 else []); M.muro(C, D, zb, zt if d > 0 else 57.6, INTON, [("rett", l * (j + .5) / nf, zz, .95, 1.25, VETRATA, .18, LEGNO) for j in range(nf) for zz in rows if rng.random() < .85])
-        M.w = 0
-        for s, k in ((s0, -1), (s1, 1)): p, q = (W(s, f), W(s, r)); M.w = w; M.muro(*((p, q) if (k > 0) == (d < 0) == True or (k < 0) == (d > 0) == True and False else (q, p)), zb, zt, INTON, [("rett", profondo * u_, z + zz_, .95, 1.35, VETRATA, .16, SERENA) for u_ in (.3, .7) for zz_ in ((1.3, 4.0) if zt - z > 6 else (1.3,))] if s in (c0, c1) else ()); M.w = 0
-        M.piano([W(s0, 8.5 * d), W(s0, r), W(s1, r), W(s1, 8.5 * d)], zb, LEGNO, True)
-        for j in range(int(l / 1.3)): s = s0 + (j + .5) * l / int(l / 1.3); M.tri([[*W(s, 8.45 * d), zb - 1.9], [*W(s, r - .2 * d), zb], [*W(s, 8.45 * d), zb]], [[0, 0], [1, 1], [0, 1]], LEGNO, [0, 1, 2], None); p = W(s, 8.45 * d); o = t * .16; M.quad([*(p - o), zb - 1.9], [*(p + o), zb - 1.9], [*(W(s, r - .2 * d) + o), zb], [*(W(s, r - .2 * d) - o), zb], LEGNO)
-        zi = zt + (0 if est else abs(profondo) * .3)
-        if d > 0: M.quad([*W(s1, f - .6), zt - .1], [*W(s0, f - .6), zt - .1], [*W(s0, (f + r) / 2), zt + 1.5], [*W(s1, (f + r) / 2), zt + 1.5], COPPI); M.quad([*W(s0, r + .5), zt - .1], [*W(s1, r + .5), zt - .1], [*W(s1, (f + r) / 2), zt + 1.5], [*W(s0, (f + r) / 2), zt + 1.5], COPPI)
-        if d > 0:
-            for s in (s0, s1): M.w = w; M.tri([[*W(s, f), zt], [*W(s, r), zt], [*W(s, (f + r) / 2), zt + 1.45]], [[0, 7], [profondo, 7], [profondo / 2, 8.5]], INTON, [0, 1, 2]); M.w = 0
-    def fila(s0, s1, d):
-        s = s0
-        while s < s1 - 1.5:
-            l = float(rng.uniform(4.6, 8.2)); l = s1 - s if s1 - s - l < 3.5 else l; est = d < 0; bottega(s, s + l, d, 55.0 + float(rng.uniform(0, 3.4)) if not est else 56.9, est, float(rng.uniform(4.2, 8.4))); s += l
-    fila(4, c0, 1); fila(c1, L - 16, 1); fila(3, c0 - .4, -1); fila(c1 + 1, L - 8.5, -1)
-    # belvedere centrale: tre archi del corridoio, parapetto, busto di Cellini
-    q = c1 - c0 + 1.4; z = top(L / 2); f = [("arco", q * (j + .5) / 3, z, 3.5, 5.6, None, .8) for j in range(3)]
-    for d in (-hv - .1, -8.6): M.w = 0; M.muro2(W(c0 - .4, d), W(c1 + 1, d), z - .6, 57.0, CONCI, [(*k[:6], .8) for k in f], .8)
-    LIBERO.append([W(c0 + .4, -4), W(c1, -4), W(c1, -7.9), W(c0 + .4, -7.9)]); [BLOCCO.append([W(c0 - .4 + q * j / 3 - .8, d), W(c0 - .4 + q * j / 3 + .8, d), W(c0 - .4 + q * j / 3 + .8, d - .8), W(c0 - .4 + q * j / 3 - .8, d - .8)]) for j in (1, 2) for d in (-hv - .1, -8.0)]
-    for d, sg in ((8.4, 1), (-8.5, -1)): balaustra(M, [W(c0, d), W(c1, d)], z - .1, 1.05, PIETRA, passo=99); M.muro(*((W(c0, d), W(c1, d)) if sg > 0 else (W(c1, d), W(c0, d))), z - .5, z + .95, PIETRA); M.muro(*((W(c1, d - .2 * sg), W(c0, d - .2 * sg)) if sg > 0 else (W(c0, d - .2 * sg), W(c1, d - .2 * sg))), z - .5, z + .95, PIETRA)
-    p = W((c0 + c1) / 2, 6.6); M.tornio(*p, [(1.25, z), (1.25, z + .16), (1.0, z + .18), (1.0, z + .5), (.82, z + .62)], 8, MARMO, 22.5, False); M.scatola(p, 25, .98, .98, z + .6, z + .8, MARMO); M.scatola(p, 25, .80, .80, z + .8, z + 2.2, MARMO); M.cornice(rettangolo(p, 25, .80, .80), z + 2.2, .22, .14, MARMO); M.scatola(p, 25, .62, .62, z + 2.42, z + 2.55, MARMO)
-    M.tornio(*p, [(.16, z + 2.55), (.14, z + 2.68), (.30, z + 2.80), (.36, z + 3.02), (.30, z + 3.16), (.12, z + 3.24), (.11, z + 3.32)], 10, STATUA, w=1); M.sfera(*p, z + 3.47, .19, STATUA, 8, w=1); BLOCCO.append(rettangolo(p, 25, 1.7, 1.7)); inferriata(M, poligono(*p, 1.75, 10), z, 1.15)
-    # Corridoio Vasariano sopra le botteghe a monte
-    M.w = 1; d0, d1 = -hv + .15, -hv - 4.4; s0, s1 = 1.2, L - 7.2; zc0, zc1 = 56.8, 60.6; nf = int((s1 - s0) / 4.6); fin = lambda k, r: [("tondo" if abs(j - nf / 2) > 1.6 or r else "rett", (s1 - s0) * (j + .5) / nf, 58.0 if abs(j - nf / 2) > 1.6 or r else 57.7, 1.0 if abs(j - nf / 2) > 1.6 or r else 2.6, 1.9, VETRATA, .25, SERENA) for j in range(nf)]
-    M.muro(W(s0, d0), W(s1, d0), zc0, zc1, INTON, fin(0, True)); M.muro(W(s1, d1), W(s0, d1), zc0, zc1, INTON, fin(0, False)); M.muro(W(s0, d1), W(s0, d0), zc0, zc1, INTON); M.muro(W(s1, d0), W(s1, d1), zc0, zc1, INTON); M.piano([W(s0, d0), W(s0, d1), W(s1, d1), W(s1, d0)], zc0, INTON, True); M.fascia([W(s0, d0), W(s1, d0)], zc0 - .1, .3, .2, SERENA, False)
-    M.capanna(W(s0 - .3, (d0 + d1) / 2), W(s1 + .3, (d0 + d1) / 2), 2.3, 60.6, 61.9, COPPI, .5, INTON); M.w = 0
-    # tetti bassi dietro il corridoio
-    M.quad([*W(s1, -13.6), 56.4], [*W(c1 + 1, -13.6), 56.4], [*W(c1 + 1, d1), 57.8], [*W(s1, d1), 57.8], COPPI); M.quad([*W(c0 - .4, -13.6), 56.4], [*W(s0, -13.6), 56.4], [*W(s0, d1), 57.8], [*W(c0 - .4, d1), 57.8], COPPI); return M
+    # ---- le botteghe: s inizio, s fine, fondo, gronda, colmo (0 = terrazza), sporgenza, colore dei fianchi
+    OV = [(2.4, 6.5, 47.2, 58.3, 59.0, 15.6, 5), (6.5, 10.2, 46.5, 60.6, 61.6, 10.9, 5), (10.2, 13.7, 49.7, 57.8, 58.8, 12.2, 13), (13.7, 23.3, 50.0, 57.9, 58.6, 10.8, 3), (23.3, 26.5, 50.0, 57.7, 58.9, 11.0, 8), (26.5, 33.1, 50.1, 58.2, 0, 10.7, 6), (33.1, 37.6, 50.2, 59.2, 0, 15.0, OCRA),
+          (37.6, c0, 50.2, 57.7, 58.6, 10.9, 11), (c1, 65.6, 50.1, 57.9, 0, 10.9, OCRA), (65.6, 68.3, 50.1, 57.3, 0, 11.6, OCRA), (68.3, 71.6, 50.2, 55.5, 56.0, 14.7, 1), (71.6, 75.8, 50.2, 57.9, 58.6, 12.5, 1), (75.8, 79.6, 50.1, 57.9, 58.5, 12.6, 13), (79.6, 83.0, 50.0, 57.9, 0, 12.6, 6), (83.0, 89.3, 49.9, 58.0, 0, 11.0, 8), (89.3, 92.6, 49.8, 58.0, 0, 11.1, 1), (92.6, 96.0, 49.8, 58.0, 0, 11.1, 9), (96.0, 98.5, 49.8, 57.9, 58.3, 11.1, 9)]
+    ES = [(7.6, 12.2, 49.0, 54.6, 0, -12.6, OCRA), (12.2, 15.5, 49.0, 54.9, 0, -13.0, OCRA), (15.5, 18.4, 49.2, 56.9, 57.4, -13.0, OCRA), (18.4, 21.7, 49.2, 55.4, 0, -13.3, OCRA), (21.7, 24.9, 49.4, 54.9, 0, -13.7, 7), (24.9, 28.0, 49.4, 55.0, 55.5, -14.1, 0), (28.0, 31.0, 49.6, 56.7, 57.3, -14.3, OCRA), (31.0, 34.0, 49.6, 56.7, 57.3, -14.8, 13), (34.0, 37.3, 49.5, 56.7, 57.3, -15.9, 13), (37.3, 40.4, 49.9, 56.6, 57.2, -13.4, OCRA), (40.4, c0, 49.9, 54.7, 0, -12.7, OCRA),
+          (c1, 65.8, 49.5, 56.2, 56.9, -14.0, 14), (65.8, 67.6, 49.5, 55.0, 55.6, -14.2, 14), (67.6, 72.4, 49.3, 55.7, 56.6, -17.6, 1), (72.4, 75.4, 49.8, 56.6, 57.3, -15.4, 13), (75.4, 78.7, 49.5, 54.9, 0, -15.2, 7), (78.7, 81.8, 49.6, 56.4, 56.9, -15.0, 9), (81.8, 84.9, 49.6, 54.2, 54.7, -14.4, 7), (84.9, 88.0, 49.6, 54.2, 0, -12.9, 14), (88.0, 91.2, 49.5, 54.2, 54.7, -13.8, 9), (91.2, 94.3, 49.4, 54.2, 54.7, -14.4, 1)]
+    finto = lambda l, z, zt: [("rett", l * u_, z + zz_, .9, 1.3, VETRATA, .16, SERENA) for u_ in (.32, .7) for zz_ in ((1.3, 4.1) if zt - z > 6.6 else (1.3,))]
+    def fianchi(s0, s1, d0, d1, zb, zt, w, aperti=()):
+        for s, k in ((s0, -1), (s1, 1)): P = (W(s, d0), W(s, d1)) if k * (1 if d1 > d0 else -1) < 0 else (W(s, d1), W(s, d0)); M.w = w; M.muro(*P[::-1], zb, zt, INTON, finto(abs(d1 - d0), top(s), zt) if s in aperti else ()); M.w = 0
+    def sotto(s0, s1, zb, d0, d1):
+        """solaio di legno a sbalzo e saettoni"""
+        if abs(d1 - d0) < .3: return
+        M.piano([W(s0, d0), W(s0, d1), W(s1, d1), W(s1, d0)], zb, LEGNO, True); n = max(2, round((s1 - s0) / 1.35)); g = 1 if d1 > 0 else -1
+        for j in range(n): s = s0 + (s1 - s0) * (j + .5) / n; tubo3(M, (*W(s, d0 - g * .1), zb - min(1.9, .55 + .6 * abs(d1 - d0))), (*W(s, d1 - g * .25), zb + .05), .11, .10, LEGNO, 4)
+    def falda(s0, s1, d0, z0, d1, z1, sp=.42):
+        """una falda di coppi con gronda sporgente: d0 colmo, d1 gronda"""
+        g = 1 if d1 > d0 else -1; k = (z1 - z0) / abs(d1 - d0); de, ze = d1 + g * sp, z1 + k * sp; P = [[*W(s0, de), ze], [*W(s1, de), ze], [*W(s1, d0), z0], [*W(s0, d0), z0]]; P = P if g < 0 else [P[1], P[0], P[3], P[2]]; M.quad(*P, COPPI); H = [[*p[:2], p[2] - .12] for p in P]; M.quad(*H[::-1], LEGNO); M.quad(H[0], H[1], P[1], P[0], COPPI)
+    for s0, s1, zb, zt, zc, d, w in OV:
+        z = top((s0 + s1) / 2); faccia(box_(s0, zb, s1, zt), d, 1); fronte(W(s1, hv), W(s0, hv), z, min(zt, 58.0)); fianchi(s0, s1, hv, d, zb, zt, w, (c0, c1)); sotto(s0, s1, zb, DW, d)
+        if zc: m = (hv + d) / 2; falda(s0, s1, m, zc, d, zt); falda(s0, s1, m, zc, hv, zt, .3); M.w = w; [M.tri([[*W(s, hv), zt], [*W(s, d), zt], [*W(s, m), zc - .05]], [[0, 7], [3, 7], [1.5, 8]], INTON, [0, 1, 2]) for s in (s0 + .02, s1 - .02)]; [M.tri([[*W(s, d), zt], [*W(s, hv), zt], [*W(s, m), zc - .05]], [[0, 7], [3, 7], [1.5, 8]], INTON, [0, 1, 2]) for s in (s0 + .02, s1 - .02)]; M.w = 0
+        else: M.piano([W(s0, hv), W(s0, d), W(s1, d), W(s1, hv)][::-1], zt - .55, LASTRE); [M.muro(*P, zt - .6, zt, INTON) for P in ((W(s1, d - .18), W(s0, d - .18)),)]
+    fronte(W(2.38, 15.6), W(2.38, hv), top(2.4), 58.3)          # testata verso Por Santa Maria
+    # torrette che spuntano sopra le botteghe a valle
+    for s0, s1, d0, d1, z0, z1, zc, w in ((2.7, 6.7, 5.4, 13.6, 58.2, 60.8, 61.9, 5), (65.6, 73.0, 5.0, 10.6, 57.2, 60.5, 0, OCRA), (69.6, 72.6, 5.0, 12.4, 55.4, 58.4, 59.2, 1)):
+        faccia(box_(s0, z0, s1, z1), d1, 1); fianchi(s0, s1, d0, d1, z0, z1, w); M.w = w; M.muro(W(s1, d0), W(s0, d0), z0, z1, INTON); M.w = 0
+        if zc: m = (d0 + d1) / 2; falda(s0 - .3, s1 + .3, m, zc, d1, z1); falda(s0 - .3, s1 + .3, m, zc, d0, z1)
+        else: M.piano([W(s0, d0), W(s0, d1), W(s1, d1), W(s1, d0)][::-1], z1 - .5, LASTRE)
+    for s0, s1, zb, zt, zc, d, w in ES:
+        z = top((s0 + s1) / 2); faccia(box_(s0, zb, s1, zt), d, -1); fianchi(s0, s1, CE, d, zb, zt, w); sotto(s0, s1, zb, DE, d)
+        if zc: falda(s0, s1, CE, zc + .35, d, zt, .35)
+        else: M.piano([W(s0, CE), W(s1, CE), W(s1, d), W(s0, d)][::-1], zt - .6, LASTRE); M.muro(W(s0, d + .18), W(s1, d + .18), zt - .65, zt, INTON)
+    for s0, s1 in ((3.0, c0), (c1, 104.)):                                          # botteghe a monte, lato strada, in tratti di 8-9 metri
+        n = max(1, round((s1 - s0) / 8.5)); q = (s1 - s0) / n; [fronte(W(s0 + q * j, -hv), W(s0 + q * (j + 1), -hv), top(s0 + q * (j + .5)), top(s0 + q * (j + .5)) + 6.0) for j in range(n)]
+    for s in (c0, c1): M.w = OCRA; M.muro(*((W(s, -hv), W(s, CE)) if s == c1 else (W(s, CE), W(s, -hv))), 49, 57.2, INTON, finto(6.3, top(s), 56)); M.w = 0
+    # ---- Corridoio Vasariano, con i tre archi del belvedere
+    AR = [(47.15, 5.3), (53.2, 4.95), (59.2, 5.25)]; zp = top(53); s0, s1, ze, zc = 1.2, 94.4, 60.9, 62.35; archi = [Polygon([(m + x, y) for x, y in np.array(FORME["arco"](w, 56.5 - zp + .3)) + [0, zp - .3]]) for m, w in AR]
+    est = box_(s0, 48.6, s1, ze); ov1 = box_(c0, zp - .3, c1, ze); ov2 = unary_union([box_(s0, 58.6, 65.5, ze), box_(73.2, 58.6, s1, ze)]).difference(ov1); ov3 = unary_union([box_(s0, 54.6, c0, 58.6), box_(c1, 54.6, s1, 58.6), box_(65.5, 58.6, 73.2, ze)])
+    for A_ in archi: est = est.difference(A_); ov1 = ov1.difference(A_)
+    faccia(est, CE, -1); faccia(ov1, CW, 1); faccia(ov2, CW, 1); M.w = OCRA; faccia(ov3, CW, 1, INTON); M.w = 2
+    for sg, d in ((-1, CE), (1, CW)):
+        dd = d - sg * .85; muro_ = box_(c0, zp - .3, c1, 57.2)
+        for A_ in archi:
+            muro_ = muro_.difference(A_); C = np.array(orient(A_).exterior.coords)
+            for (x0, y0), (x1, y1) in zip(C[:-1], C[1:]):
+                if abs(y0 - y1) < 1e-6 and y0 < zp: continue
+                P = [[*W(x0, d), y0], [*W(x0, dd), y0], [*W(x1, dd), y1], [*W(x1, d), y1]]; M.quad(*(P if sg > 0 else P[::-1]), CONCI)
+        faccia(muro_, dd, -sg, INTON)
+        for x in (50.3, 56.15): BLOCCO.append([W(x - .55, d), W(x + .55, d), W(x + .55, dd), W(x - .55, dd)])
+    M.piano([W(c0, CW), W(c1, CW), W(c1, CE), W(c0, CE)], 57.2, INTON, True); M.muro(W(s0, CE), W(s0, CW), 56.8, ze, INTON); M.muro(W(s1, CW), W(s1, CE), 56.8, ze, INTON); mc = (CW + CE) / 2; falda(s0 - .3, s1 + .2, mc, zc, CE, ze, .5); falda(s0 - .3, s1 + .2, mc, zc, CW, ze, .5); M.w = 0
+    # casa gialla d'angolo a sud, dove il Corridoio gira attorno alla torre
+    M.w = 8; h0, h1, dz = 94.3, 107.4, -15.2; faccia(box_(h0, 48.2, h1, 62.6), dz, -1); M.muro(W(h0, dz), W(h0, CW), 54, 62.6, INTON); M.muro(W(h1, CW), W(h1, dz), 47.5, 62.6, INTON); M.muro(W(h1, CW), W(h0, CW), 54.6, 62.6, INTON, [("rett", 1.8 + 3.1 * j, 57.6, 1.0, 1.7, VETRATA, .2, SERENA) for j in range(4)]); M.w = 0; mc = (dz + CW) / 2; falda(h0 - .3, h1 + .3, mc, 65.0, dz, 62.6, .5); falda(h0 - .3, h1 + .3, mc, 65.0, CW, 62.6, .5)
+    # parapetti del belvedere
+    for sg, d, zt in ((1, DW, 51.4), (-1, DE, 51.1)):
+        faccia(box_(c0, top(c0) - .1, c1, zt), d + sg * .02, sg); faccia(box_(c0, zp - .5, c1, zt), d - sg * .42, -sg, PIETRA); M.piano([W(c0, d + sg * .06), W(c1, d + sg * .06), W(c1, d - sg * .46), W(c0, d - sg * .46)][::sg], zt, PIETRA)
+    LIBERO.append([W(c0 + .4, -4), W(c1 - .4, -4), W(c1 - .4, DE + .95), W(c0 + .4, DE + .95)]); z = zp
+    p = W((c0 + c1) / 2, 6.9); M.tornio(*p, [(1.25, z), (1.25, z + .16), (1.0, z + .18), (1.0, z + .5), (.82, z + .62)], 8, MARMO, 22.5, False); M.scatola(p, 25, .98, .98, z + .6, z + .8, MARMO); M.scatola(p, 25, .80, .80, z + .8, z + 2.2, MARMO); M.cornice(rettangolo(p, 25, .80, .80), z + 2.2, .22, .14, MARMO); M.scatola(p, 25, .62, .62, z + 2.42, z + 2.55, MARMO)
+    M.tornio(*p, [(.16, z + 2.55), (.14, z + 2.68), (.30, z + 2.80), (.36, z + 3.02), (.30, z + 3.16), (.12, z + 3.24), (.11, z + 3.32)], 10, STATUA, w=1); M.sfera(*p, z + 3.47, .19, STATUA, 8, w=1); BLOCCO.append(rettangolo(p, 25, 1.7, 1.7)); inferriata(M, poligono(*p, 1.75, 10), z, 1.15); return M
 
 def inferriata(M, R, z, h, passo=.16):
     """ringhiera di ferro: due correnti e bacchette sottili"""
@@ -1010,7 +1066,7 @@ def fotografa(nome, a, M):
     """le facce che guardano come il piano della foto e gli stanno vicino prendono il materiale fotografico di quel piano"""
     I = a["i"].reshape(-1, 3); P = np.c_[a["p"][:, 0] * M.k + M.cx, a["p"][:, 2] * -M.k + M.cn, a["p"][:, 1] * M.k]; C = P[I].mean(1); Nq = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); Nq /= np.maximum(np.linalg.norm(Nq, axis=1, keepdims=True), 1e-9); tot = 0
     for j, p in enumerate(PIANI):
-        if p["m"] != nome: continue
+        if p["m"] != nome or p.get("mano"): continue
         o, b = np.array(p["a"]), np.array(p["b"]); L = lung(o, b); t = (b - o) / L; nr = np.array([t[1], -t[0]]); d = C[:, :2] - o; s = d @ t; q = d @ nr
         ok = (Nq[:, :2] @ nr > p.get("cos", .5)) & (s > p.get("s0", -.4)) & (s < p.get("s1", L + .4)) & (C[:, 2] > p.get("da", p["y0"] - 1.2)) & (C[:, 2] < p.get("fino", p["y1"])) & (q > -p.get("dentro", 1.2)) & (q < p.get("fuori", 2.5)); ok &= P[I][:, :, 2].max(1) < p.get("zmax", 1e9); ok &= ~np.isin(a["a"][I[:, 0], 0], p.get("tieni", [STATUA, ORO])); v = I[ok].ravel(); a["a"][v, 0] = 60 + j; tot += ok.sum()
     if tot: print("  foto su", tot, "facce")

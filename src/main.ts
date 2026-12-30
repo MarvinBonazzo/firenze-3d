@@ -23,7 +23,7 @@ async function via() {
   const tocco = matchMedia('(pointer: coarse)').matches, Q = new URLSearchParams(location.search); const GRADI: Qualita[] = ['bassa', 'media', 'alta']
   // qualita' automatica: la prima volta si cronometra la scena vera su questo dispositivo, poi si ricorda il risultato per tre giorni
   let scelta = (Q.get('q') || mem.g('qualita') || 'auto') as Scelta; if (!PRESET[scelta as Qualita]) scelta = 'auto'; if (tocco) PRESET.media.fini = false
-  const [gv, gt] = (mem.g('grado2') || '').split('|'), noto = scelta === 'auto' && GRADI.includes(gv as Qualita) && Date.now() - +gt < 2592e5; let qn: Qualita = scelta !== 'auto' ? scelta : noto ? gv as Qualita : tocco ? 'bassa' : 'media'; const segna = () => mem.s('grado2', qn + '|' + Date.now())
+  const [gv, gt] = (mem.g('grado3') || '').split('|'), noto = scelta === 'auto' && GRADI.includes(gv as Qualita) && Date.now() - +gt < 2592e5; let qn: Qualita = scelta !== 'auto' ? scelta : noto ? gv as Qualita : tocco ? 'bassa' : 'media'; const segna = () => mem.s('grado3', qn + '|' + Date.now())
   const resa = new Resa(tela), mondo = new Mondo(resa.R), atm = new Atmosfera(); mondo.q = PRESET[qn]; atm.vai(false, true)
   const cam = new T.PerspectiveCamera(60, innerWidth / innerHeight, .12, 40000); (cam as any)._reversedDepth = resa.rev; cam.rotation.order = 'YXZ'
   const F: any = { T, resa, mondo, atm, cam, U, PRESET, pronto: false, fps: [], scala: 1 }; (window as any).__fz = F
@@ -40,7 +40,7 @@ async function via() {
     notte: b => { atm.vai(b); ui.stato() }, ènotte: () => atm.meta === 1, audio: b => { if (b !== undefined) { b ? suoni.accendi() : suoni.spegni() } return suoni.acceso }, musica: b => { if (b !== undefined) { suoni.musica = b; mem.s('musica', b ? '1' : '0') } return suoni.musica },
     qualita: q => { if (q) { scelta = q; if (q !== 'auto') qn = q; else { cronometra(); segna() } mondo.q = PRESET[qn]; F.scala = 1; mem.s('qualita', q); if (mondo.q.fini) mondo.materialiFini() } return scelta }, grado: () => qn, scatta: () => { scatto = true }, campanello: () => { suoni.campanello(gioco.modo); vita.campanello() },
     link: () => { const p = cam.position, g = 180 / Math.PI, f = (v: number, n = 1) => +v.toFixed(n), y = Math.atan2(Math.sin(-cam.rotation.y), Math.cos(-cam.rotation.y)); return `${location.origin}${location.pathname}#v=${[f(p.x, 2), f(p.y, 2), f(p.z, 2), f(y * g, 2), f(cam.rotation.x * g, 2), f(cam.fov)].join()}&g=${[gioco.modo, f(gioco.x), f(gioco.z), f(gioco.rotta * g), gioco.vista[0]].join()}${atm.meta ? '&a=n' : ''}` },
-    teletrasporto: f => ui.buio(f, () => { gioco.aggiorna(0); return mondo.tutto(x => ui.attesa(x)) }) }); F.ui = ui; ui.percorso = ogg.citta.giro.map(p => [p[0], -p[1]])
+    teletrasporto: f => ui.buio(f, () => { respiro(); gioco.aggiorna(0); return mondo.tutto(x => ui.attesa(x)) }) }); F.ui = ui; ui.percorso = ogg.citta.giro.map(p => [p[0], -p[1]])
   const oro = new Gruppo(campana(), 24, {}, mondo.scena); oro.m.userData.vivo = true; const sede = CAMPANE.map(c => { const q = vita.suolo.vicina(c.x, c.z, v => v !== 1) || [c.x, c.z]; return { k: c.k, x: q[0], z: q[1], y: mondo.quota(q[0], q[1]) } }); F.sede = sede
   const disegnaCampane = (tm: number, dt: number) => { oro.zero(); for (const s of sede) { if (ui.trovate.has(s.k)) continue; const d = Math.hypot(s.x - cam.position.x, s.z - cam.position.z); if (d < 260) oro.metti(s.x, s.y + 1.15 + Math.sin(tm * 1.7 + s.x) * .09, s.z, tm * 1.1, [1, 1, 1], 0, undefined, 0, 1.05, 1.05); if (dt && !gioco.volo && !gioco.fermo && Math.hypot(s.x - gioco.x, s.z - gioco.z) < (gioco.modo === 'piedi' ? 2.4 : 4.2) && Math.abs(s.y - gioco.y) < 5) { suoni.raccolta(); ui.raccogli(s.k) } } oro.fine() }
   // ---- per le prove automatiche: camera fissa, niente interfaccia
@@ -48,7 +48,7 @@ async function via() {
   const primo = mondo.tasselli(ind, gioco.x, gioco.z, f => barra(.52 + .47 * f), null)               // si apre solo quando c'e' tutta la citta': niente che compare dopo
   document.addEventListener('visibilitychange', () => suoni.sospendi(document.hidden)); await primo
   if (daLink) { posaFoto = new T.Vector3(hv[0], hv[1], hv[2]); const base = gioco.vista === 'prima' ? 62 : 60; cam.fov = hv[5]; cam.position.copy(posaFoto); cam.rotation.set(hv[4] * Math.PI / 180, -hv[3] * Math.PI / 180, 0); F.fovFoto = hv[5]; void base; ui.scattaFoto(true, { yaw: hv[3] * Math.PI / 180, pitch: hv[4] * Math.PI / 180, zoom: 1 }) }
-  let t0 = performance.now(), lenti = 0, veloci = 0, somma = 0, n = 0, primi = 0, attesa = 12, salito = 0, periodo = 1, prima = 0, fisso30 = false; const d3 = new T.Vector3(); let fotoFov = 0, eraFoto = false
+  let t0 = performance.now(), lenti = 0, veloci = 0, somma = 0, n = 0, primi = 0, periodo = 1, prima = 0, fisso30 = false; const d3 = new T.Vector3(); let fotoFov = 0, eraFoto = false
   const nitidezza = () => Math.min(devicePixelRatio || 1, Math.max(mondo.q.dprMax, 1)) * F.scala
   const quadro = (dt: number, tm: number) => {
     const q = mondo.q, dpr = nitidezza(); resa.misura(innerWidth, innerHeight, dpr, q); cam.aspect = innerWidth / innerHeight
@@ -62,25 +62,34 @@ async function via() {
     // il primo giro prepara, poi si confrontano sequenze lunghe e corte: la differenza e' il costo vero di un fotogramma
     // (Firefox prepara i materiali solo al primo uso: si aspetta che il tempo smetta di scendere)
     const ms = (g: Qualita) => { mondo.q = PRESET[g]; F.scala = 1; const t1 = performance.now(); let p = blocco(2) / 2; for (let i = 0; i < 9 && performance.now() - t1 < 1600; i++) { const w = blocco(2) / 2, fermo = w > p * .85; p = Math.min(p, w); if (fermo && i > 1) break } if (p > 60) return p; const v = [0, 1, 2].map(() => (blocco(8) - blocco(2)) / 6).sort((a, b) => a - b); return Math.max(.1, v[0]) }
-    const M = F.cronometro = { media: ms('media'), alta: 0 }; qn = M.media < (tocco ? 9 : 10) ? 'media' : 'bassa'; if (!tocco && M.media < 5.5) { M.alta = ms('alta'); if (M.alta < 8) qn = 'alta' } mondo.q = PRESET[qn]; F.scala = s0
+    // si misura qui e dal Piazzale, il punto piu' pesante: il grado e la nitidezza scelti adesso devono bastare ovunque, cosi' l'immagine non cambia sotto gli occhi
+    const viste: (() => void)[] = [() => {}, () => { cam.position.set(PANORAMA.x, mondo.quota(PANORAMA.x, PANORAMA.z) + 1.7, PANORAMA.z); cam.rotation.set(PANORAMA.pitch * Math.PI / 180, -PANORAMA.yaw * Math.PI / 180, 0, 'YXZ'); cam.fov = 50 }], c0 = cam.position.clone(), r0 = cam.rotation.clone(), f0 = cam.fov
+    const peggio = (g: Qualita) => { let m = 0; for (const v of viste) { v(); m = Math.max(m, ms(g)); cam.position.copy(c0); cam.rotation.copy(r0); cam.fov = f0; if (m > 40) break } return m }, tetto = tocco ? 14 : 10.5
+    const M: any = F.cronometro = { media: peggio('media'), alta: 0, bassa: 0 }; qn = M.media < tetto * 1.5 ? 'media' : 'bassa'; let m = M.media; if (!tocco && M.media < 6) { M.alta = peggio('alta'); if (M.alta < 9) { qn = 'alta'; m = M.alta } } if (qn === 'bassa') m = M.bassa = peggio('bassa')
+    mondo.q = PRESET[qn]; void s0; F.scala = Math.max(.6, Math.min(1, Math.sqrt(tetto / m))); mem.s('scala2', F.scala.toFixed(3))
   }
+  if (noto) F.scala = Math.max(.6, Math.min(1, +(mem.g('scala2') || 1) || 1))
   if (scelta === 'auto' && !noto && !document.hidden) { if (!gioco.fermo) gioco.aggiorna(0); cronometra(); segna() } F.grado = () => qn; F.cronometra = cronometra; F.quadro = quadro; await Promise.race([mondo.scalda(cam), new Promise(ok => setTimeout(ok, 5000))])
-  // risoluzione e qualita' che si adattano: prima cala un poco la nitidezza, poi il grado; gli edifici non si tolgono mai
+  // se il dispositivo fatica cala un poco la nitidezza, a passi piccoli; migliorare si puo' solo durante un salto, a schermo coperto. Gli edifici non si tolgono mai
   const regola = (m: number) => {
     periodo = Math.min(periodo, m); if (fisso30 && m < .028) fisso30 = false
-    const lim = fisso30 ? 1 / 27 : tocco ? (F.scala > .72 || qn !== 'bassa' ? 1 / 43 : 1 / 28) : 1 / 50, minimo = scelta === 'auto' && qn !== 'bassa' ? .72 : .5
-    if (m > lim) { veloci = 0; if (++lenti < 2) return; lenti = 0
-      if (Math.abs(m - 1 / 30) < .0012 && prima && Math.abs(m - prima) < .0008) { fisso30 = true; F.scala = 1; prima = 0; return }          // il dispositivo e' bloccato a 30 (risparmio energia): inutile sfocare
-      prima = m; if (salito && n0 - salito < 5) attesa = Math.min(240, attesa * 2); salito = 0
-      if (F.scala > minimo + .01) F.scala = Math.max(minimo, F.scala * .87)
-      else if (scelta === 'auto' && qn !== 'bassa') { qn = GRADI[GRADI.indexOf(qn) - 1]; mondo.q = PRESET[qn]; F.scala = 1; segna() } }
-    else { lenti = 0; if (F.scala === 1 && scelta === 'auto' && qn === 'bassa' && !tentato && m < lim * .84 && mondo.pronti >= mondo.totale && ++comodi > 10) { tentato = true; qn = 'media'; mondo.q = PRESET[qn]; segna(); return }
-      if (F.scala < 1 && (m < lim * .78 || m < periodo * 1.06) && ++veloci > attesa) { F.scala = Math.min(1, F.scala * 1.1); veloci = 0; salito = n0 } }
+    const lim = fisso30 ? 1 / 27 : tocco ? 1 / 28 : 1 / 45, minimo = scelta === 'auto' && qn !== 'bassa' ? .66 : .5
+    if (m > lim) { veloci = 0; if (++lenti < 3) return; lenti = 1
+      if (Math.abs(m - 1 / 30) < .0012 && prima && Math.abs(m - prima) < .0008) { fisso30 = true; prima = 0; return }          // il dispositivo e' bloccato a 30 (risparmio energia): inutile sfocare
+      prima = m
+      if (F.scala > minimo + .01) F.scala = Math.max(minimo, F.scala * .94)
+      else if (scelta === 'auto' && qn !== 'bassa') { giu = true; if (m > 1 / 26) respiro() } }
+    else { lenti = 0; if (m < lim * .74 || m < periodo * 1.06) veloci++ }
   }
-  let n0 = 0, comodi = 0, tentato = false
+  /** cambi di qualita' che si noterebbero: si fanno mentre lo schermo e' coperto */
+  const respiro = () => {
+    if (giu) { giu = false; qn = GRADI[Math.max(0, GRADI.indexOf(qn) - 1)]; mondo.q = PRESET[qn]; F.scala = 1; segna(); mem.s('scala2', '1') }
+    else if (veloci > 14) { veloci = 0; if (F.scala < 1) F.scala = Math.min(1, F.scala * 1.12) }
+  }; F.respiro = respiro
+  let giu = false
   const ciclo = (tm: number) => {
     requestAnimationFrame(ciclo); const grezzo = (tm - t0) / 1000, dt = Math.min(.1, Math.max(0, grezzo)); t0 = tm; F.fps.push(dt); if (F.fps.length > 600) F.fps.shift(); U.uTempo.value += dt; mondo.unPasso(); mondo.cresci(dt)
-    if (!document.hidden && grezzo < .25 && ++primi > 90) { somma += grezzo; if (++n >= 45) { const m = somma / n; somma = n = 0; n0++; regola(m) } }
+    if (!document.hidden && grezzo < .25 && ++primi > 90) { somma += grezzo; if (++n >= 45) { const m = somma / n; somma = n = 0; regola(m) } }
     if (ui.foto) { if (!eraFoto) { fotoFov = daLink && posaFoto ? F.fovFoto : cam.fov; eraFoto = true } cam.rotation.set(ui.foto.pitch, -ui.foto.yaw, 0); cam.fov = 2 * Math.atan(Math.tan(fotoFov * Math.PI / 360) / ui.foto.zoom) * 180 / Math.PI; if (posaFoto) cam.position.copy(posaFoto) } else { if (eraFoto) { eraFoto = false; posaFoto = null } gioco.aggiorna(dt) }
     quadro(dt, tm)
     if (scatto) { scatto = false; tela.toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `firenze-3d-${atm.meta ? 'notte' : 'giorno'}.jpg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000) }, 'image/jpeg', .94) }

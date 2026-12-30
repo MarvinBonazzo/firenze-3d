@@ -170,7 +170,7 @@ for e in osm("nodi_vicini"):
 from shapely.geometry import Polygon as _Pg
 _rep, _sig = _Pg([(-205, -128), (-118, -128), (-118, -248), (-205, -248)]), _Pg([(-52, -462), (12, -455), (18, -372), (-30, -372), (-52, -420)])
 LA = [q for q in LA if not (q[3] != 1 and (_rep.contains(Point(q[0], q[1])) or _sig.contains(Point(q[0], q[1]))))]
-for _x, _n in [(-193.5, -188.3 + d) for d in (-38, -15, 15, 38)] + [(-124.5, -202), (-124.5, -232), (-124.5, -155), (-160, -226.5)]: LA.append((_x, _n, float(ter(_x, _n)), 3, .4))
+for _x, _n in [(-193.5, -188.3 + d) for d in (-38, -15, 15, 38)] + [(-131.5, -202), (-131.5, -232), (-131.5, -155), (-160, -226.5)]: LA.append((_x, _n, float(ter(_x, _n)), 3, .4))
 LA = np.array(LA)
 # sui ponti i lampioni stanno ai lati, contro la spalletta: mai in mezzo alla carreggiata
 import pickle
@@ -308,7 +308,7 @@ def cammino(a, b):
     P = [b]; K_ = []
     while P[-1] != a: i, k = pr[P[-1]]; P.append(i); K_.append(k)
     return P[::-1], K_[::-1]
-T_ = [("Lungarno Anna Maria Luisa de' Medici", -58, -596), ("Lungarno degli Archibusieri", -101, -570), ("Via Por Santa Maria", -190, -520), ("Via Por Santa Maria", -125, -370), ("Via Calimala", -124, -300), ("Piazza della Repubblica", -140, -200), ("Via Roma", -127, -60), ("Piazza del Duomo", -40, -62), ("Via dei Calzaiuoli", -60, -120), ("Via dei Calzaiuoli", -53, -345), ("Piazza della Signoria", -51, -364), ("Piazzale degli Uffizi", -12, -454), ("Piazzale degli Uffizi", -45, -589),
+T_ = [("Via dei Cerretani", -127, 31), ("Piazza San Giovanni", -80, 27), ("Piazza del Duomo", -53, -2), ("Piazza San Giovanni", -81, -30), ("Via Roma", -127, -60), ("Via Roma", -126, -108), ("Calimala", -124, -255), ("Via Orsanmichele", -96, -255), ("Via dei Calzaiuoli", -54, -288), ("Via dei Calzaiuoli", -53, -345), ("Piazza della Signoria", -51, -364), ("Piazzale degli Uffizi", -12, -454), ("Piazzale degli Uffizi", -45, -589),
       ("Lungarno degli Archibusieri", -101, -570), ("Ponte Vecchio", -225, -620), ("Via dei Bardi", -200, -690), ("Lungarno Torrigiani", 60, -790), ("Lungarno Serristori", 450, -870), ("Lungarno Serristori", 600, -890), ("Lungarno Benvenuto Cellini", 950, -950), ("Piazza Francesco Ferrucci", 1190, -960),
       ("Viale Michelangiolo", 1330, -1150), ("Viale Michelangiolo", 1310, -1400), ("Viale Michelangiolo", 1000, -1230), ("Piazzale Michelangelo", 735, -1090)]
 W_ = [vicino(x, n, nm if nm in G["nomi"] and nm != "Piazza della Signoria" else None) for nm, x, n in T_]; giro, vk = [W_[0]], []
@@ -328,7 +328,14 @@ for p_, q_ in zip(nodi[giro][:-1], nodi[giro][1:]):
     l_ = LineString([p_, q_]); k_ = max(1, int(l_.length // 2)) if l_.intersects(_uf) else 1
     gp += [np.array(p_) + (np.array(q_) - np.array(p_)) * j / k_ for j in range(k_)]
 gp.append(nodi[giro][-1]); gp = np.array([_uf.exterior.interpolate(_uf.exterior.project(Point(*p_))).coords[0] if _uf.contains(Point(*p_)) else tuple(p_) for p_ in gp])
-gp = gp[np.r_[True, np.hypot(*np.diff(gp, axis=0).T) > .4]]; log("percorso", round(LineString(gp).length), "m")
+gp = gp[np.r_[True, np.hypot(*np.diff(gp, axis=0).T) > .4]]
+if os.path.exists(f"{CACHE}/percorribile.npz"):          # il percorso tracciato sulla mappa sfiora colonne e spigoli: si tiene ad almeno un metro e mezzo da cio' che e' bloccato davvero
+    from scipy import ndimage as ndi; o_ = np.load(f"{CACHE}/percorribile.npz")["o"] == 1; F_ = (ndi.distance_transform_edt(~o_) - ndi.distance_transform_edt(o_)).astype(np.float32) * .5; F_ = ndi.gaussian_filter(F_, .8); gy_, gx_ = np.gradient(F_)
+    l_ = LineString(gp); q_ = np.array([l_.interpolate(s).coords[0] for s in np.arange(0, l_.length, 1.)] + [tuple(gp[-1])]); q0_ = q_.copy(); v_ = lambda A, q: ndi.map_coordinates(A, [(VN1 - q[:, 1]) * 2 - .5, (q[:, 0] - VX0) * 2 - .5], order=1)
+    for _ in range(160):
+        f_ = v_(F_, q_); g_x, g_n = v_(gx_, q_), -v_(gy_, q_); n_ = np.maximum(np.hypot(g_x, g_n), 1e-3); w_ = np.clip((1.5 - f_) / 1.5, 0, 1)[:, None] * .22; q_ += np.c_[g_x / n_, g_n / n_] * w_; q_[1:-1] = q_[1:-1] * .7 + (q_[:-2] + q_[2:]) * .15
+    s_ = np.hypot(*(q_ - q0_).T); f_ = v_(F_, q_); log("percorso spostato al massimo di", round(float(s_.max()), 1), "m; punti a meno di 60 cm da un ostacolo:", int((f_ < .6).sum()), [tuple(np.round(p_).astype(int)) for p_ in q_[f_ < .6][::6]][:20]); gp = q_
+log("percorso", round(LineString(gp).length), "m")
 json.dump([[nm, round(l), sorted(s)] for nm, l, s in seq], open(f"{CACHE}/percorso_verifica.json", "w"), ensure_ascii=False)
 # niente tavolini, bici o vasi in mezzo al percorso guidato
 _lg = LineString(gp); _v = np.array([_lg.distance(Point(*q[:2])) for q in O]); print('oggetti tolti dal percorso:', int((_v < 2.3).sum())); O = O[_v >= 2.3]

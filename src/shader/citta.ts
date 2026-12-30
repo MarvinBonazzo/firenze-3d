@@ -35,7 +35,7 @@ vec3 stanza(vec2 p,vec3 r,vec2 L,float se,float px){
   vec3 mu=mix(vec3(.62,.52,.38),mix(vec3(.55,.55,.52),vec3(.38,.22,.15),step(.6,h11(se+2.))),step(.4,h11(se+1.)));vec3 c;
   if(t==abs(b.y)){if(r.y>0.){vec2 f=fract(q.xz*vec2(1.1,.9))-.5;c=vec3(.58,.53,.45)+vec3(2.6,2.2,1.6)*smoothstep(.09,.05,length(f));}else c=vec3(.22,.16,.11)*(.8+.4*vn(q.xz*vec2(1.5,9.)));}
   else{vec2 w=(t==b.z?q.xy:q.zy)+vec2(9.,0.);vec2 g=w/vec2(.36+.3*h11(se+4.),.40),i=floor(g),f=fract(g);float r1=h21(i+se*17.),r2=h21(i*1.7+se*5.);c=mu*(.55+.25*(1.-q.y/L.y));
-    float sc=smoothstep(.12,.03,px);if(q.y<L.y*.74){c=mix(c,mix(vec3(.62,.30,.18),mix(vec3(.75,.68,.50),mix(vec3(.18,.28,.34),vec3(.30,.36,.18),step(.75,r2)),step(.5,r2)),step(.25,r2))*(.5+.8*r1),sc*step(.22,r1)*step(abs(f.x-.5),.38)*step(f.y,.35+.5*r2)*step(.07,f.y));c*=mix(1.,.45,sc*step(f.y,.07));}}
+    float sc=smoothstep(.12,.03,px);if(q.y<L.y*.74){c=mix(c,mu*mix(vec3(.62,.50,.42),vec3(1.22,1.16,1.02),r2),.7*sc*step(.3,r1)*step(abs(f.x-.5),.38)*step(f.y,.35+.5*r2)*step(.07,f.y));c*=mix(1.,.62,sc*step(f.y,.07));}}
   return c*(1.15-.55*q.z/D);}
 #ifdef NASCE
 uniform float uNasce;
@@ -71,26 +71,23 @@ void main(){
       int fp=fo==0?0:(fo==nf-1?nfp-1:1+(fo-1)%max(nfp-2,1));float xl=clamp(bfo-float(ibo),0.,1.),fh=fo==0?h0:hp,y0=fo==0?0.:h0+float(fo-1)*hp;if(vero){float r=ht/dFac[Lf].y;fp=0;for(int i=1;i<nfp;i++)if(y>=vFac[Lf*6+i]*r)fp=i;fo=fp;y0=vFac[Lf*6+fp]*r;fh=(vFac[Lf*6+fp+1]-vFac[Lf*6+fp])*r;}if(mi)xl=1.-xl;
       float u0=uFac[Lf*6+bp],u1=uFac[Lf*6+bp+1],v0=vFac[Lf*6+fp],v1=vFac[Lf*6+fp+1];vec2 sg=min(vec2(u1-u0,v1-v0)/vec2(bw,fh),1.15);float lw=bw*sg.x;
       vec2 pm=vec2(clamp(cFac[Lf*5+bp],u0+lw*.5,u1-lw*.5)+(xl-.5)*lw,v0+max(y-y0,0.)*sg.y),D=dFac[Lf];if(mi)sg.x=-sg.x;vec2 kd=vec2(sg.x,-sg.y)/D;float E=float(vero?Lf+NBOT:Lf);
-      vec2 t=vec2(pm.x/D.x,1.-pm.y/D.y),tx=dx*kd,ty=dy*kd;vec3 V=normalize(uCam-vP);float hz=0.,la=0.,hs=h21(vec2(float(ibo)+sm*7.,float(fo)*3.+sm));
+      vec2 t=vec2(pm.x/D.x,1.-pm.y/D.y),tx=dx*kd,ty=dy*kd;vec3 V=normalize(uCam-vP);float hz=0.,hs=h21(vec2(float(ibo)+sm*7.,float(fo)*3.+sm));
 #ifndef LEGGERO
-      if(VICINO&&gPx<.05){
-        vec2 z=vec2(textureSize(tFacN,0).xy);float lf=max(0.,.5*log2(max(min(dot(tx*z,tx*z),dot(ty*z,ty*z)),1e-6))+.5);vec2 dv=vec2(dot(V,Tg),dot(V,Bt))/max(dot(V,N),.24)*kd;hz=hP(t,E,lf);
-        float lg=max(lf,2.6);          // sporgenza dell'anta intera: le stecche, piu' fini, farebbero un puntinato
-        if(gPx<.02){vec2 q=t+dv*.10;if(hP(q,E,lg)>.06){t=q;hz=.10;}else if(hz<-.045){q=t+dv*hz;float h2=hP(q,E,lf);if(h2>-.03)la=1.;t=q;}}
-        if(uNotte<.6&&dot(uSole,N)>.02&&alSole(vP,N)){vec2 sd=sl.xy/sl.z*kd;float li=.23-hz;for(int i=1;i<=4;i++){float dz=li*(float(i)-.4)*.25;gOmb*=1.-smoothstep(.0,.03,hP(t+sd*dz,E,max(lf,1.6))-hz-dz-.006);}}
+      if(VICINO&&gPx<.05){                                                         // la foto resta ferma sul muro: seguire lo sguardo dentro il rilievo la faceva sdoppiare a ogni passo
+        vec2 z=vec2(textureSize(tFacN,0).xy);float lf=max(0.,.5*log2(max(min(dot(tx*z,tx*z),dot(ty*z,ty*z)),1e-6))+.5);hz=hP(t,E,lf);float vv_=smoothstep(.05,.03,gPx);
+        if(uNotte<.6&&dot(uSole,N)>.02&&alSole(vP,N)){vec2 sd=sl.xy/sl.z*kd;float li=.23-hz;for(int i=1;i<=4;i++){float dz=li*(float(i)-.4)*.25;gOmb*=1.-vv_*smoothstep(.0,.03,hP(t+sd*dz,E,max(lf,1.6))-hz-dz-.006);}}
       }
 #endif
       vec4 F=textureGrad(tFac,vec3(clamp(t,.001,.999),E),tx,ty);vec3 fc=spegni(lin(F.rgb));float lu=dot(fc,vec3(.3,.6,.1));fc*=mix(vec3(1.),Tf,smoothstep(.03,.20,lu));fc*=.92+.16*vn(vec2(s*.33+sm*3.,y*.4+sm));
       rn=1.;if(VICINO&&px<.05){vec3 q=textureGrad(tFacN,vec3(t,E),tx,ty).xyz;vec2 n=q.xy*2.-1.;if(mi)n.x=-n.x;nt=vec3(n,sqrt(max(1.-dot(n,n),.05)));}
       if(VICINO&&vic>0.){vec4 m=M(0.,u*.55+sm*.13,dx*.55,dy*.55);fc*=mix(1.,clamp(m.r*2.,.45,1.55),.42*vic);vec3 n2=Nm(0.,u*.55+sm*.13,dx*.55,dy*.55);nt.xy+=n2.xy*.45*vic;}
-      if(la>.5){fc*=.62;F.a=0.;}
       a=min(fc*1.22,vec3(.86));ao*=.86+.14*smoothstep(0.,1.,y);
       float me=h11(sm+50.)*.36+.24;if(fo==0)me*=.35;float acc=mix(step(hs*.999,me),me,smoothstep(.35,1.1,px/bw)),gl=F.a;vec3 tc=mix(vec3(1.,.50,.17),vec3(1.,.70,.38),h21(vec2(hs*97.,sm)));if(h21(vec2(sm,hs*31.))<.06)tc=vec3(.65,.80,1.);
       if(gl>.02){
-        vec2 pw=vec2((pm.x-cFac[Lf*5+bp]),y-y0),pn=floor(pw*vec2(2.2,1.7));vec2 tl=(h22(pn+hs*91.+sm)-.5)*.05+(vec2(vn(pw*2.3+sm),vn(pw.yx*2.1+sm+7.))-.5)*.03;vec3 Ng=normalize(N+Tg*tl.x+Bt*tl.y);
+        vec2 pw=vec2((pm.x-cFac[Lf*5+bp]),y-y0),tl=(h22(vec2(hs*91.,sm))-.5)*.04;vec3 Ng=normalize(N+Tg*tl.x+Bt*tl.y);
         float cv=.6;if(bordoA(vP.xz)>1.)cv=mix(textureLod(tLuce,uvA(vP.xz+N.xz*1.6),0.).g,1.,clamp(y/30.,0.,1.));float fr=.07+.93*pow(1.-max(dot(V,Ng),0.),5.);vec3 ri=dintorni(reflect(-V,Ng),cv);ri=mix(ri,vec3(dot(ri,vec3(.3,.6,.1))),.45);
-        float pie=.72+.28*sin(pw.x*62.+sin(pw.y*2.+hs*9.)*1.5),cu=h11(hs*13.+sm)<.55?smoothstep(.10,.18,abs(pw.x)-.30*h11(hs*41.)):0.;vec3 inn=a*.55*(uZen*.10+uOriz*.10)*4.+lin(vec3(.80,.74,.62))*pie*.30*cu*(uZen*.10+uOriz*.10);
-        inn+=tc*acc*(.62+.30*vn(pw*5.+hs*9.))*uLumi*.50*mix(1.,pie*1.1,cu)*(1.+.9*smoothstep(150.,900.,dist))*(.6+.8*h11(hs*77.));a*=1.-gl;em+=(inn*(1.-fr)+ri*fr*(1.-.45*uLumi))*gl;}
+        float pie=.72+.28*sin(pw.x*62.+sin(pw.y*2.+hs*9.)*1.5),cu=h11(hs*13.+sm)<.55?smoothstep(.10,.18,abs(pw.x)-.30*h11(hs*41.)):0.;vec3 inn=lin(vec3(.80,.74,.62))*pie*.12*cu*(uZen*.10+uOriz*.10);fr*=.5;
+        inn+=tc*acc*(.62+.30*vn(pw*5.+hs*9.))*uLumi*.50*mix(1.,pie*1.1,cu)*(1.+.9*smoothstep(150.,900.,dist))*(.6+.8*h11(hs*77.));a*=1.-gl*(.12+fr);em+=(inn*(1.-fr)+ri*fr*(1.-.45*uLumi))*gl;}
       else if(uLumi>0.&&hz<-.02&&fo>0)em+=tc*acc*a*.16*uLumi;
       if(bot&&uLumi>0.){float v=smoothstep(.40,.34,abs(pm.x-cFac[Lf*5+bp])/lw)*smoothstep(3.3,2.9,y)*smoothstep(.25,.6,y);em+=(a*2.2+.035)*v*mix(vec3(1.,.72,.42),vec3(1.,.90,.74),h21(vec2(sm+5.,float(ibo))))*uLumi*(.55+.5*h21(vec2(float(ibo),sm+2.)));}
       ru=.9;
@@ -148,25 +145,20 @@ void main(){
         if(e>=0){
           float E=float(e);vec2 w=vec2(fx/d.x+.5,(fy-ss)/d.y),mr=vec2(.32)/d;
           if(w.x>-mr.x&&w.x<1.+mr.x&&w.y>-mr.y*1.6&&w.y<1.+mr.y){
-            vec2 t=vec2(w.x,1.-w.y),tx=vec2(dx.x/d.x,-dx.y/d.y),ty=vec2(dy.x/d.x,-dy.y/d.y);vec3 V=normalize(uCam-vP);float hz=0.,la=0.;
+            vec2 t=vec2(w.x,1.-w.y),tx=vec2(dx.x/d.x,-dx.y/d.y),ty=vec2(dy.x/d.x,-dy.y/d.y);vec3 V=normalize(uCam-vP);float hz=0.;
 #ifndef LEGGERO
             float lf=0.;if(VICINO){vec2 z=vec2(textureSize(tFinN,0).xy);lf=max(0.,.5*log2(max(min(dot(tx*z,tx*z),dot(ty*z,ty*z)),1e-6))+.5);}
 #endif
 #ifndef LEGGERO
-            if(VICINO&&gPx<.014){                                                  // profondita' vera: si segue lo sguardo dentro il rilievo
-              vec2 vt=vec2(dot(V,Tg),-dot(V,Bt))/max(dot(V,N),.24)/d;float fd=(e==3||e==5||e==6||e==7||e==8)?-.185:-.135;vec2 q=t+vt*.145;float hh=hF(q,E,lf);
-              if(hh>.095){t=q;hz=.145;}else{q=t+vt*.05;hh=hF(q,E,lf);if(hh>.028){t=q;hz=.05;}else{hh=hF(t,E,lf);
-                if(hh<-.045){q=t+vt*fd;float h2=hF(q,E,lf);if(h2<-.045)t=q;else{t=q;la=1.;}hz=fd;}else hz=0.;}}
-            }else if(VICINO&&gPx<.06)hz=hF(t,E,lf);
+            float vv_=smoothstep(.06,.035,gPx);if(VICINO&&gPx<.06)hz=hF(t,E,lf);
             if(VICINO&&uNotte<.6&&gPx<.06&&dot(uSole,N)>.02&&alSole(vP,N)){                                  // ombra di cornicioni, davanzali e spallette
-              vec2 sd=vec2(sl.x,-sl.y)/sl.z/d;const int ns=4;float li=.21-hz;for(int i=1;i<=ns;i++){float dz=li*(float(i)-.4)/float(ns);gOmb*=1.-smoothstep(.0,.025,hF(t+sd*dz,E,lf)-hz-dz-.004);}}
+              vec2 sd=vec2(sl.x,-sl.y)/sl.z/d;const int ns=4;float li=.21-hz;for(int i=1;i<=ns;i++){float dz=li*(float(i)-.4)/float(ns);gOmb*=1.-vv_*smoothstep(.0,.025,hF(t+sd*dz,E,lf)-hz-dz-.004);}}
 #endif
             if(t.x>0.&&t.x<1.&&t.y>0.&&t.y<1.){
             vec4 mk=textureGrad(tFinM,vec3(t,E),tx,ty),F=textureGrad(tFin,vec3(clamp(t,.002,.998),E),tx,ty);vec3 fc=spegni(lin(F.rgb));
             if(VICINO&&px<.03&&F.a>.3){vec3 q=textureGrad(tFinN,vec3(t,E),tx,ty).xyz;vec2 n=q.xy*2.-1.;nt=mix(nt,vec3(n,sqrt(max(1.-dot(n,n),.05))),F.a);rn=1.;}
             int si=int(h11(sm+31.)*8.);vec3 ts=si<3?lin(vec3(.27,.34,.29)):(si<5?lin(vec3(.39,.30,.23)):(si==5?lin(vec3(.50,.51,.46)):(si==6?lin(vec3(.36,.43,.38)):lin(vec3(.29,.22,.17)))));
             fc=mix(fc,ts*fc*8.6*(.80+.4*vn(vec2(fx*2.+hs*30.,fy*1.3)))*(.9+.25*eta),mk.g);if(porta)fc*=mix(vec3(1.),vec3(.62,.95,.72),step(.6,h11(sm+40.)));
-            if(la>.5){fc=lin(vec3(.62,.58,.51))*(.6+.5*m.r);F.a=1.;mk=vec4(0.,0.,.55,1.);nt=vec3(0.,0.,1.);}                      // spalletta del vano
             a=mix(a,fc,F.a);ao*=mix(1.,mk.b,F.a);
             if(mk.g>.4){sp=.08;ru=.6;}
             // luce accesa
@@ -174,7 +166,7 @@ void main(){
             vec3 tc=mix(vec3(1.,.50,.17),vec3(1.,.70,.38),h21(vec2(hs*97.,sm)));if(h21(vec2(sm,hs*31.))<.06)tc=vec3(.65,.80,1.);
             float gl=mk.r;
             if(gl>.02){                                                             // vetro: ogni lastra e' appena inclinata e specchia un pezzo diverso di cielo e di case
-              vec2 pn=floor(t*(shop?vec2(3.,1.):vec2(2.,4.)));vec2 tl=(h22(pn+hs*91.+sm)-.5)*.05+(vec2(vn(vec2(fx,fy)*2.3+sm),vn(vec2(fy,fx)*2.1+sm+7.))-.5)*.030;vec3 Ng=normalize(N+Tg*tl.x+Bt*tl.y);
+              vec2 tl=(h22(vec2(hs*91.,sm))-.5)*.04;vec3 Ng=normalize(N+Tg*tl.x+Bt*tl.y);
               float cv=.6;if(bordoA(vP.xz)>1.)cv=mix(textureLod(tLuce,uvA(vP.xz+N.xz*1.6),0.).g,1.,clamp(y/30.,0.,1.));
               float fr=.075+.925*pow(1.-max(dot(V,Ng),0.),5.);vec3 ri=dintorni(reflect(-V,Ng),cv);vec3 inn;float gi=1.-uNotte;
               if(shop){vec3 r=vec3(dot(-V,Tg),dot(-V,Bt),max(dot(V,N),.05));vec3 st=VICINO&&px<.07?stanza(vec2(fx,fy),r,vec2(max(bw,2.4),h0-.1),sm+float(ib)*3.,px):vec3(.42,.34,.25);
@@ -254,7 +246,7 @@ void main(){
       if(VICINO&&px<.05){vec2 n=textureGrad(tFacN,vec3(clamp(t,.002,.998),E),dx/D,dy/D).xy*2.-1.;nt=vec3(n,sqrt(max(1.-dot(n,n),.05)));vec4 m=M(0.,u*.6,dx*.6,dy*.6);a*=mix(1.,clamp(m.r*2.,.6,1.4),.3*smoothstep(.03,.006,px));}
       if(pal){vec2 ce=floor(vec2(u.x/3.1,u.y/3.4)+.2);float acc=step(h21(ce+floor(vP.zx/6.3)),.45);em+=mix(vec3(1.,.50,.17),vec3(1.,.70,.38),h21(ce+3.))*f.a*acc*.42*uLumi;a*=1.-.5*f.a;}else{em+=a*f.a*mix(.30,1.5,uLumi)*mix(vec3(1.),vec3(1.,.80,.55),uLumi);em+=a*uLumi*.10*vec3(1.,.75,.5);}ru=.6;sp=.10;}
     else if(k>=60){                                                                // fronti fotografati: la foto raddrizzata e' stesa sul modello, che le da' rilievo e ombre
-      int j=k-60;const int NM=pMon.length();if(vP.y>qMon[j].z&&j+1<NM&&abs(qMon[min(j+1,NM-1)].y-qMon[j].z)<.01)j++;else if(vP.y<qMon[j].y&&j>0&&abs(qMon[max(j-1,0)].z-qMon[j].y)<.01)j--;vec4 P=pMon[j],Q=qMon[j];vec2 w=vec2(dot(vec2(vP.x,-vP.z)-P.xy,P.zw)/Q.x,1.-(vP.y-Q.y)/(Q.z-Q.y));vec4 f=texture(tMon,vec3(clamp(w,.001,.999),Q.w));a=lin(f.rgb);
+      int j=k-60;const int NM=pMon.length();if(vP.y>qMon[j].z&&j+1<NM&&abs(qMon[min(j+1,NM-1)].y-qMon[j].z)<.01)j++;else if(vP.y<qMon[j].y&&j>0&&abs(qMon[max(j-1,0)].z-qMon[j].y)<.01)j--;vec4 P=pMon[j],Q=qMon[j];vec2 w=vec2(dot(vec2(vP.x,-vP.z)-P.xy,P.zw)/Q.x,1.-(vP.y-Q.y)/(Q.z-Q.y));w=clamp(w,.001,.999);float hl=fract(Q.w);if(hl>.1)w.y=w.y*.5+(hl>.4?.5:0.);vec4 f=texture(tMon,vec3(w,floor(Q.w)));a=lin(f.rgb);
       if(VICINO&&px<.03){vec4 m=M(6.,u*.5,dx*.5,dy*.5);a*=mix(1.,clamp(m.r*1.25,.6,1.4),.5*smoothstep(.03,.008,px));nt=Nm(6.,u*.5,dx*.5,dy*.5);nt.xy*=.6;}ru=.7;sp=.08;}
     else if(k==50){vec4 m=M(5.,u*.33,dx*.33,dy*.33);a=lin(m.rgb)*.8*(.85+.25*g1);}
     else if(k==47&&vB.w==1u){a=vec3(.80,.77,.70);ru=.35;sp=.3;em+=vec3(1.,.80,.52)*uLumi*1.25;}

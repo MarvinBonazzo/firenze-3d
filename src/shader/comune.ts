@@ -54,7 +54,7 @@ float ombraS(vec3 p,vec3 N){
     o+=s1*r;}
   return o;}
 // cio' che si specchia in vetri e marmi lucidi: cielo in alto, case di fronte piu' in basso (cv = cielo visibile)
-vec3 dintorni(vec3 R,float cv){float so=mix(.95,.10,cv);vec3 cs=vec3(.60,.50,.37)*(uSoleC*.17+uZen*.22+uOriz*.16)*(.70+.6*vn(R.xz/(abs(R.y)+.35)*8.))+vec3(1.,.62,.30)*uLumi*.035;
+vec3 dintorni(vec3 R,float cv){float so=mix(.95,.10,cv);vec3 cs=vec3(.60,.50,.37)*(uSoleC*.17+uZen*.22+uOriz*.16)*(.85+.3*vn(R.xz/(abs(R.y)+.6)*1.3))+vec3(1.,.62,.30)*uLumi*.035;
   return mix(cs,cieloC(normalize(vec3(R.x,max(R.y,.03),R.z))),smoothstep(so-.07,so+.07,R.y));}
 // albedo lineare, normale, posizione, rugosita', occlusione propria, riflesso
 vec3 illumina(vec3 a,vec3 N,vec3 P,float ru,float ao,float spec){
