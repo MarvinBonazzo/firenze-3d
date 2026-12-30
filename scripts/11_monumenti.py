@@ -699,8 +699,10 @@ def raster(P, x0, n1, w, h):
     return features.rasterize([(Polygon(P), 1)], (h, w), transform=from_origin(x0, n1, 1, 1), all_touched=True).astype(bool)
 if __name__ == "__main__":
     t0 = time.time(); q = sys.argv[1:] or list(FATTI); tot = 0; idx = {}; fidx = f"{CACHE}/monumenti.json"
+    firma = lambda: [[p["foto"], p["m"], *map(float, (*p["a"], *p["b"], p["y0"], p["y1"]))] for p in PIANI]
+    ff = f"{CACHE}/monumenti_piani.json"; FR = json.load(open(ff)) if os.path.exists(ff) else {}
     for k in q:
-        M = FATTI[k](); a = M.array(); fotografa(k, a, M); y = a["p"][:, 1] * M.k; f = f"m_{k}.fz"; b = scrivi(f"{PUB}/{f}", {x: (a[x], "ds" if x in "pui" else "d") for x in a}, {"c": [M.cx, M.cn], "k": M.k, "b": M.base}); idx[k] = (k, M.cx, M.cn, round(float(y.min()), 1), round(float(y.max()), 1), b); tot += b
+        FR[k] = firma(); M = FATTI[k](); a = M.array(); fotografa(k, a, M); y = a["p"][:, 1] * M.k; f = f"m_{k}.fz"; b = scrivi(f"{PUB}/{f}", {x: (a[x], "ds" if x in "pui" else "d") for x in a}, {"c": [M.cx, M.cn], "k": M.k, "b": M.base}); idx[k] = (k, M.cx, M.cn, round(float(y.min()), 1), round(float(y.max()), 1), b); tot += b
         print(f"{k:18s} {M.n:7d} vertici {len(a['i']) // 3:7d} triangoli {b / 1e3:7.0f} kB  {time.time() - t0:.1f} s")
     if len(q) == len(FATTI):
         from rasterio import features; from rasterio.transform import from_origin
@@ -711,4 +713,4 @@ if __name__ == "__main__":
             else: v = np.full(len(r), q)
             DK[r, c] = np.maximum(DK[r, c], v)
         np.savez_compressed(f"{CACHE}/alti.npz", h=DK); json.dump(list(idx.values()), open(fidx, "w")); pickle.dump(dict(libero=LIBERO, blocco=BLOCCO, impalcati=IMPALCATI), open(f"{CACHE}/collisioni_extra.pkl", "wb"))
-    print("totale", round(tot / 1e6, 2), "MB")
+    json.dump(FR, open(ff, "w")); print("totale", round(tot / 1e6, 2), "MB")

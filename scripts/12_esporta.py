@@ -9,6 +9,10 @@ p = f'{CACHE}/monumenti.json'
 q = f'{CACHE}/indice_w.json'; ind['w'] = json.load(open(q)) if os.path.exists(q) else []
 ind['m'] = json.load(open(p)) if os.path.exists(p) else []
 json.dump(ind, open(f'{PUB}/indice.json', 'w'), separators=(',', ':'))
+# ogni monumento ricorda l'elenco delle foto con cui e' stato costruito: se l'elenco e' cambiato dopo, mostrerebbe la foto di un altro
+from comune import DATI
+ora = [[p['foto'], p['m'], *map(float, (*p['a'], *p['b'], p['y0'], p['y1']))] for p in json.load(open(f'{DATI}/monumenti_foto.json'))]; fatti = json.load(open(f'{CACHE}/monumenti_piani.json'))
+vecchi = [m[0] for m in ind['m'] if fatti.get(m[0]) != ora]; assert not vecchi, f'foto cambiate dopo questi monumenti: {vecchi}. Rilanciare 11_monumenti.py senza argomenti'
 c = np.load(f'{CACHE}/collisioni.npy').astype(np.uint8)
 print('collisioni', c.shape, np.bincount(c.ravel()))
 # correzioni dei monumenti: portici percorribili, colonne e statue piene
