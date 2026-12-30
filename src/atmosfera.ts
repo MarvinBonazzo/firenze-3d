@@ -4,8 +4,8 @@ import { U } from './shader/comune'
 const AZ = 236 * Math.PI / 180, EL = 41 * Math.PI / 180
 U.uSole.value.set(Math.sin(AZ) * Math.cos(EL), Math.sin(EL), -Math.cos(AZ) * Math.cos(EL)).normalize()
 const V = (a: number, b: number, c: number) => new T.Vector3(a, b, c)
-const G = { sole: V(3.35, 2.72, 1.86), zen: V(.135, .300, .66), oriz: V(.56, .72, .90), basso: V(.20, .175, .145), velo: .000034, espo: .74 }
-const N = { sole: V(.050, .064, .100), zen: V(.0095, .0170, .0450), oriz: V(.040, .046, .078), basso: V(.0150, .0142, .0170), velo: .000030, espo: 1.75 }
+const G = { sole: V(3.35, 2.72, 1.86), zen: V(.110, .280, .72), oriz: V(.60, .79, 1.02), basso: V(.20, .175, .145), velo: .000034, espo: .82 }
+const N = { sole: V(.050, .064, .100), zen: V(.0075, .0155, .0490), oriz: V(.031, .041, .083), basso: V(.0150, .0142, .0170), velo: .000030, espo: 1.95 }
 export class Atmosfera {
   t = 0; meta = 0
   vai(notte: boolean, subito = false) { this.meta = notte ? 1 : 0; if (subito) { this.t = this.meta; this.applica() } }

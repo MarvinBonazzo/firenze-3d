@@ -50,16 +50,17 @@ void main(){int m;istanza(vP,vN,m);vC=aC.rgb;vM=m;vA=iA;vB=iB;vI=vec2(iS.z,iS.w)
   gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`
 const FOGLIA = /* glsl */`
 uniform sampler2DArray tFog;
-float foglia(vec2 l){float k=floor(l.x*.5+.001);vec2 q=l-k*2.;float a=texture(tFog,vec3(q,k)).r;float w=fwidth(a);return clamp((a-.45)/max(w*1.2,.08)+.5,0.,1.);}`
+vec4 foglia(vec2 l){float k=floor(l.x*.5+.001);vec2 q=l-k*2.;vec4 f=texture(tFog,vec3(q.x,1.-q.y,k));vec2 z=fwidth(q)*512.;float lv=max(0.,log2(max(min(z.x,z.y),1.)));vec2 b=min(q,1.-q);f.a*=(1.+.16*min(lv,3.))*smoothstep(.004,.018+.006*lv,min(b.x,b.y));return f;}   // da lontano le foglie non devono diradarsi`
 export const FS = /* glsl */`
-in vec3 vP;in vec3 vN;in vec3 vC;in vec2 vL;flat in int vM;flat in vec4 vA;flat in vec4 vB;flat in vec2 vI;uniform vec2 uFade;
+in vec3 vP;in vec3 vN;in vec3 vC;in vec2 vL;flat in int vM;flat in vec4 vA;flat in vec4 vB;flat in vec2 vI;uniform vec2 uFade;uniform sampler2DArray tMat;
 ` + '#ifdef FOGLIE\n' + FOGLIA + '\n#endif\n' + /* glsl */`
 void main(){taglia(vP);vec3 N=normalize(vN);float d=length(vP-uCam);
   if(uFade.y>0.){float f=smoothstep(uFade.x,uFade.y,d);if(f>h21(gl_FragCoord.xy)*.98+.01)discard;}
-  vec3 c=lin(vC),em=vec3(0.);float ru=.85,sp=0.,ao=1.;
+  vec3 c=lin(vC),em=vec3(0.),tras=vec3(0.);float ru=.85,sp=0.,ao=1.;
 #ifdef FOGLIE
-  if(vM==8){float a=foglia(vL);if(a<.5)discard;vec3 V=normalize(uCam-vP);c=lin(vC)*vA.rgb;c=mix(c,vec3(dot(c,vec3(.3,.6,.1))),.18)*.78;float tr=max(dot(-V,uSole),0.);c*=1.+.5*tr*tr;ao=clamp(vN.y*.22+.80,.5,1.);}
-  else{if(!gl_FrontFacing)N=-N;c*=.8+.4*vn(vP.xz*9.+vP.y*3.);}
+  if(vM==8){vec4 f=foglia(vL);vec3 V=normalize(uCam-vP);f.a*=smoothstep(.10,.55,abs(dot(V,normalize(cross(dFdx(vP),dFdy(vP))))));if(f.a<.42)discard;float in_=vC.r;c=lin(f.rgb)*vA.rgb*vec3(1.05,1.,.86);c=mix(c,vec3(dot(c,vec3(.3,.6,.1))),.24)*1.0;ao=mix(.30,1.,in_)*clamp(N.y*.25+.82,.5,1.);
+    float con=max(dot(-V,uSole),0.);tras=c*vec3(1.05,1.10,.50)*(.10+.50*con*con)*in_;}
+  else{if(!gl_FrontFacing)N=-N;vec2 q=vec2(atan(N.x,N.z)*.32,vP.y*.55);vec4 m=texture(tMat,vec3(q,15.));c=lin(m.rgb)*mix(vec3(1.),c/max(dot(c,vec3(.33)),.01),.5)*1.1;}
 #else
   if(!gl_FrontFacing)N=-N;
   if(vM==1)c*=lin(vA.rgb);else if(vM==2)c*=lin(vB.rgb);
@@ -76,14 +77,18 @@ void main(){taglia(vP);vec3 N=normalize(vN);float d=length(vP-uCam);
 #ifdef PERSONE
     float t=h11(vA.w*77.);c=mix(vec3(.62,.38,.26),vec3(.30,.16,.09),t*t);
 #else
-    sp=1.5;ru=.35;vec3 V=normalize(uCam-vP);c=lin(vC);em+=c*(cieloC(reflect(-V,N))*.55+vec3(.10,.07,.02)*(1.+uLumi*.6))+c*uLumi*.35;
+    sp=.9;ru=.30;vec3 V=normalize(uCam-vP);c=vec3(1.,.56,.13);em+=c*dintorni(reflect(-V,N),.55)*1.15+c*uLumi*.13*(.4+.6*max(dot(N,V),0.));c*=.16;
 #endif
   }
 #ifdef VERNICE
   if(vM==1){sp=.55;ru=.25;}
 #endif
 #endif
-  o=vec4(tono(velo(illumina(c,N,vP,ru,ao,sp)+em,vP)),1.);}`
+  vec3 L=illumina(c,N,vP,ru,ao,sp)+em;if(tras.g>0.)L+=tras*uSoleC*ombraS(vP+uSole*.25,uSole);
+#ifdef STICK
+  {vec3 V=normalize(uCam-vP);float b=pow(1.-max(dot(N,V),0.),2.5);L+=dintorni(reflect(-V,N),.7)*(.05+.30*b)+vec3(1.,.72,.42)*uLumi*b*.10;}      // un filo di luce sul bordo: si distingue anche di notte
+#endif
+  o=vec4(tono(velo(L,vP)),1.);}`
 export const VS_OMB = `precision highp float;precision highp int;
 #define PI 3.14159265
 uniform mat4 projectionMatrix,viewMatrix;uniform float uTempo;out vec2 vL;` + POSA + /* glsl */`
@@ -92,7 +97,7 @@ void main(){int m;vec3 P,N;istanza(P,N,m);vL=vec2(-1.);
   int c=int(aC.a*255.+.5);if(m==8)vL=vec2(float(c&1),float((c>>1)&1))+float((c>>2)&3)*2.;
 #endif
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`
-export const FS_OMB = 'precision highp float;precision highp sampler2DArray;in vec2 vL;out vec4 o;\n#ifdef FOGLIE\n' + FOGLIA + '\n#endif\n' + 'void main(){\n#ifdef FOGLIE\nif(vL.x>=0.&&foglia(vL)<.5)discard;\n#endif\no=vec4(1.);}'
+export const FS_OMB = 'precision highp float;precision highp sampler2DArray;in vec2 vL;out vec4 o;\n#ifdef FOGLIE\n' + FOGLIA + '\n#endif\n' + 'void main(){\n#ifdef FOGLIE\nif(vL.x>=0.&&foglia(vL).a<.42)discard;\n#endif\no=vec4(1.);}'
 
 // ---- sagome: un solo rettangolo per albero, colore e normali presi dal modello vero
 export const VS_SAG = /* glsl */`
@@ -105,11 +110,11 @@ in vec3 vP;in vec2 vU;flat in vec3 vD;flat in vec3 vT;flat in float vK;uniform s
 void main(){taglia(vP);vec2 q=vec2((vK+clamp(vU.x,.01,.99))/8.,vU.y);vec4 c=texture(tSagC,q);float a=c.a,w=fwidth(a);if(a<mix(.42,.28,smoothstep(150.,900.,vD.x)))discard;
   if(vD.z<uVic){float f=smoothstep(uVic-9.,uVic,vD.x);if(f<h21(gl_FragCoord.xy)*.98+.01)discard;}
   vec3 n=texture(tSagN,q).rgb*2.-1.;vec3 R=vec3(vT.z,0.,-vT.x);vec3 N=normalize(R*n.x+vec3(0.,1.,0.)*n.y+vT*max(n.z,.05));
-  vec3 al=lin(c.rgb/max(c.a,.2));al=mix(al,vec3(dot(al,vec3(.3,.6,.1))),.18)*.72;al*=vec3(.86+.3*h11(vD.y*31.),.88+.24*h11(vD.y*57.),.84+.2*h11(vD.y*13.));
-  o=vec4(tono(velo(illumina(al,N,vP,.95,.92,0.),vP)),1.);}`
+  vec3 al=lin(c.rgb/max(c.a,.2));al=mix(al,vec3(dot(al,vec3(.3,.6,.1))),.22)*1.02;al*=vec3(.86+.3*h11(vD.y*31.),.88+.24*h11(vD.y*57.),.84+.2*h11(vD.y*13.));
+  float con=max(dot(normalize(vP-uCam),uSole),0.);o=vec4(tono(velo(illumina(al,N,vP,.95,.86,0.)+al*vec3(1.05,1.1,.5)*uSoleC*(.05+.20*con*con),vP)),1.);}`
 export const FS_CATT = /* glsl */`in vec3 vP;in vec3 vN;in vec3 vC;in vec2 vL;flat in int vM;flat in vec4 vA;flat in vec4 vB;flat in vec2 vI;uniform float uModo;
 ` + FOGLIA + /* glsl */`
-void main(){if(vM==8&&foglia(vL)<.5)discard;vec3 N=normalize(vN);o=uModo>.5?vec4(N*.5+.5,1.):vec4(vC,1.);}`
+void main(){vec3 c=vC;if(vM==8){vec4 f=foglia(vL);if(f.a<.42)discard;c=f.rgb*mix(.62,1.04,vC.r);}vec3 N=normalize(vN);o=uModo>.5?vec4(N*.5+.5,1.):vec4(c,1.);}`
 // ---- aloni
 export const VS_ALO = /* glsl */`in vec3 position;in vec4 iK;uniform float uPx;out vec3 vC;out float vF;out vec3 vP;
 void main(){vP=position;float d=length(uCam-position);vec4 q=projectionMatrix*viewMatrix*vec4(position,1.);float s=iK.w*uPx/max(d,1.);

@@ -87,17 +87,32 @@ export function campana() { const f = new Forma(); f.tornio(0, 0, 0, [[.46, 0], 
 
 // ------------------------------------------------ persone. Parti: 1-2 cosce, 3-4 gambe, 5-6 braccia, 7-8 avambracci
 export function persona(tipo = 0, posa: 'piedi' | 'bici' | 'auto' = 'piedi') {
-  const f = new Forma(), PELLE = 0xffffff as number, d = tipo % 2 === 1
-  f.parte = 0; f.arto([0, .98, 0], [0, 1.16, 0], .135, .13, 0xffffff, 2, 9); f.tornio(0, 1.06, 0, [[.13, 0], [.15, .12], [.175, .28], [.165, .36], [.08, .42], [.055, .45]], 10, 0xffffff, 1, 1.12, .72)
-  f.parte = 0; f.tornio(0, 1.47, 0, [[.055, 0], [.052, .08]], 8, PELLE, 9 as Mat); f.tornio(0, 1.53, .01, [[.001, 0], [.06, .015], [.088, .07], [.098, .14], [.09, .2], [.055, .245], [.001, .26]], 10, PELLE, 9 as Mat, .9, 1.02)
-  const CAP = [0x2a1d14, 0x5a3a20, 0x1a1512, 0xb58c50, 0x8a8580][tipo % 5]; f.tornio(0, 1.6, -.016, [[.1, .03], [.108, .09], [.098, .15], [.06, .195], [.001, .208]], 10, CAP); if (d) f.tornio(0, 1.42, -.055, [[.05, 0], [.085, .06], [.095, .16], [.09, .24]], 8, CAP, 0, 1, .6)
-  if (tipo % 4 === 2) f.scatola(0, 1.24, -.19, .28, .38, .15, [0x2c3e50, 0x7a2f24][tipo >> 2 & 1], 0, .85)
-  if (tipo % 4 === 3) f.scatola(.2, .92, .02, .08, .22, .26, 0x6b3f22).tubo([.2, 1.02, .02], [-.05, 1.44, .02], .009, .009, 4, 0x4a2c18)
-  if (tipo === 1 || tipo === 5) f.tornio(0, .56, 0, [[.235, 0], [.2, .25], [.145, .5]], 10, 0xffffff, 2, 1, .85)
-  for (const s of [1, 2]) { const x = s === 1 ? .085 : -.085
-    f.parte = s; f.arto([x, .92, 0], [x, .5, 0], .085, .06, 0xffffff, 2); f.parte = s + 2; f.arto([x, .5, 0], [x, .1, 0], .056, .04, d && tipo === 1 ? 0xffffff : 0xffffff, (tipo === 1 || tipo === 5 ? 9 : 2) as Mat); f.scatola(x, .045, .045, .085, .09, .25, [0x2b2420, 0xe8e6e0, 0x3c2a1e][tipo % 3], 0, .8)
-    const a = s === 1 ? .205 : -.205; f.parte = s + 4; f.arto([a, 1.4, 0], [a * 1.13, 1.13, 0], .052, .042, 0xffffff, 1); f.parte = s + 6; f.arto([a * 1.13, 1.13, 0], [a * 1.13, .87, .02], .036, .028, PELLE, (tipo % 3 === 0 ? 1 : 9) as Mat); f.arto([a * 1.13, .85, .02], [a * 1.13, .79, .03], .034, .026, PELLE, 9 as Mat, 6) }
+  const f = new Forma(), PELLE = 0xffffff as number, d = tipo % 2 === 1, B = 0xffffff
+  f.parte = 0; f.arto([0, .97, 0], [0, 1.12, 0], .138, .135, B, 2, 14)
+  f.tornio(0, 1.04, 0, d ? [[.128, -.01], [.136, .03], [.118, .13], [.132, .24], [.152, .30], [.150, .36], [.10, .41], [.052, .435]] : [[.142, -.01], [.147, .03], [.142, .13], [.160, .25], [.176, .33], [.160, .38], [.095, .42], [.052, .44]], 16, B, 1, 1.14, .74)
+  f.tornio(0, 1.45, .004, [[.058, 0], [.050, .03], [.049, .10]], 10, PELLE, 9 as Mat)                                                                    // collo e testa
+  f.tornio(0, 1.525, .012, [[.001, 0], [.036, .006], [.062, .030], [.079, .070], [.088, .115], [.089, .150], [.080, .195], [.056, .230], [.001, .245]], 16, PELLE, 9 as Mat, .90, 1.06)
+  f.tubo([0, 1.655, .098], [0, 1.625, .118], .009, .012, 6, PELLE, 9 as Mat); for (const x of [-.031, .031]) f.scatola(x, 1.668, .094, .020, .009, .012, 0x1c1512).scatola(x, 1.688, .095, .028, .005, .010, 0x3a2a1e); f.scatola(0, 1.592, .089, .038, .006, .012, 0x8a4438)
+  const CAP = [0x2a1d14, 0x5a3a20, 0x1a1512, 0xa8875a, 0x8a8580][tipo % 5]
+  f.su(0, 1.62, -.012, -.24, 0, 0); f.tornio(0, 0, 0, [[.092, .005], [.101, .045], [.101, .085], [.086, .125], [.052, .152], [.001, .162]], 16, CAP, 0, .92, 1.08); f.giu()
+  if (d) f.tornio(0, 1.40, -.050, [[.040, 0], [.076, .05], [.090, .14], [.086, .24]], 12, CAP, 0, 1, .62)
+  if (tipo % 4 === 2) f.scatola(0, 1.24, -.19, .27, .38, .13, [0x2c3e50, 0x7a2f24][tipo >> 2 & 1], 0, .82, .7)
+  if (tipo % 4 === 3) f.scatola(.2, .92, .02, .08, .20, .25, 0x6b3f22, 0, .85).tubo([.2, 1.02, .02], [-.05, 1.45, .02], .008, .008, 5, 0x4a2c18)
+  if (tipo === 1 || tipo === 5) f.tornio(0, .56, 0, [[.225, 0], [.195, .22], [.148, .46], [.136, .52]], 16, B, 2, 1, .82)
+  for (const s of [1, 2]) { const x = s === 1 ? .082 : -.082
+    f.parte = s; f.arto([x, .92, 0], [x, .5, 0], .086, .058, B, 2, 10); f.parte = s + 2; f.arto([x, .5, 0], [x, .1, 0], .055, .038, B, (tipo === 1 || tipo === 5 ? 9 : 2) as Mat, 10)
+    const SC = [0x2b2420, 0xe8e6e0, 0x3c2a1e][tipo % 3]; f.scatola(x, .030, .045, .082, .058, .25, SC, 0, .86, .9); f.scatola(x, .072, .0, .070, .05, .12, SC, 0, .82)
+    const a = s === 1 ? .198 : -.198; f.parte = s + 4; f.arto([a, 1.39, 0], [a * 1.12, 1.13, 0], .052, .041, B, 1, 10); f.parte = s + 6; f.arto([a * 1.12, 1.13, 0], [a * 1.12, .87, .02], .037, .027, PELLE, (tipo % 3 === 0 ? 1 : 9) as Mat, 9); f.arto([a * 1.12, .855, .02], [a * 1.12, .78, .035], .030, .022, PELLE, 9 as Mat, 7) }
   f.parte = 0; void posa; return f
+}
+/** l'omino stilizzato del giocatore: testa tonda e linee, con le stesse articolazioni dei passanti */
+export function stickman() {
+  const f = new Forma(), C = 0x17181b, r = .034
+  f.parte = 0; f.arto([0, .92, 0], [0, 1.47, 0], r, r, C, 0, 12); f.tornio(0, 1.52, 0, [[.001, 0], [.058, .013], [.104, .046], [.134, .094], [.143, .143], [.134, .192], [.104, .240], [.058, .273], [.001, .286]], 22, C)
+  for (const s of [1, 2]) { const x = s === 1 ? 1 : -1
+    f.parte = s; f.arto([x * .012, .93, 0], [x * .075, .5, 0], r, r, C, 0, 10); f.parte = s + 2; f.arto([x * .075, .5, 0], [x * .092, .04, 0], r, r * .95, C, 0, 10); f.arto([x * .092, .035, 0], [x * .10, .035, .13], r * .95, r * .8, C, 0, 9)
+    f.parte = s + 4; f.arto([x * .012, 1.395, 0], [x * .175, 1.13, 0], r * .95, r * .9, C, 0, 10); f.parte = s + 6; f.arto([x * .175, 1.13, 0], [x * .205, .86, .02], r * .9, r * .85, C, 0, 10) }
+  f.parte = 0; return f
 }
 export function tram() {              // quattro moduli della lunghezza di 8 m: qui un modulo, avanti = +z
   const f = new Forma(); f.scatola(0, 1.0, 0, 2.4, 1.1, 7.9, 0xe9e9e4).scatola(0, 2.05, 0, 2.36, 1.05, 7.86, 0x1a2026, 4).scatola(0, 2.95, 0, 2.4, .8, 7.9, 0xe9e9e4, 0, .86, 1).scatola(0, .52, 0, 2.42, .16, 7.92, 0xb3282d); for (const z of [-2.6, 0, 2.6]) for (const x of [-1.2, 1.2]) f.scatola(x, 1.75, z, .03, 2.1, 1.3, 0x20262c, 4).scatola(x, 1.75, z, .035, 2.15, .05, 0x9a9c9e, 3); f.scatola(0, .3, 0, 2.1, .35, 7, 0x222426).scatola(0, 3.42, 0, 1.6, .18, 5, 0xc9c9c4); return f
@@ -112,12 +127,12 @@ export function albero(k: number, seme = 1) {
   const chioma = (cx: number, cy: number, cz: number, rx: number, ry: number, n: number, sz: number, fg: number, pieno = .55) => {
     for (let i = 0; i < n; i++) { const u = r() * 2 - 1, a = r() * 6.283, q = Math.sqrt(1 - u * u), d = V(q * Math.cos(a), u, q * Math.sin(a)), m = pieno + (1 - pieno) * Math.cbrt(r()), p = V(cx + d.x * rx * m, cy + d.y * ry * m, cz + d.z * rx * m)
       const nn = V(d.x / rx, d.y / ry + .4 / ry * .5, d.z / rx).normalize(), t = V(r() - .5, r() - .5, r() - .5).cross(nn).normalize(), b = nn.clone().addScaledVector(V(r() - .5, r() - .5, r() - .5), 1.5).normalize(), R = b.clone().cross(t).normalize(), U_ = R.clone().cross(b).normalize(), e = sz * (.75 + r() * .5)
-      const v = .74 + .34 * m * (.6 + .4 * (d.y * .5 + .5)) + (r() - .5) * .16, c = [c0 >> 16 & 255, c0 >> 8 & 255, c0 & 255].map(q => Math.min(255, Math.max(0, Math.round(q * v)))); f.carta(p, R.multiplyScalar(e), U_.multiplyScalar(e), nn, c[0] << 16 | c[1] << 8 | c[2], fg) } }
-  if (k === 1) { f.tubo([0, 0, 0], [0, .3, 0], .016, .012, 5, TR); for (let i = 0; i < 11; i++) { const t = i / 10, w = .085 * Math.pow(Math.sin(Math.PI * Math.min(1, .12 + t * .9)), .75) + .012; chioma(0, .07 + t * .88, 0, w, .075, 15, .062, 1, .7) } }
+      const v = Math.min(1, Math.max(.05, Math.pow(m, 1.6) * (.62 + .38 * (d.y * .5 + .5)) + (r() - .5) * .18)), c = [v, v, v].map(q => Math.round(q * 255)); f.carta(p, R.multiplyScalar(e), U_.multiplyScalar(e), nn, c[0] << 16 | c[1] << 8 | c[2], fg) } }
+  if (k === 1) { f.tubo([0, 0, 0], [0, .3, 0], .016, .012, 7, TR); for (let i = 0; i < 17; i++) { const t = i / 16, w = .080 * Math.pow(Math.sin(Math.PI * Math.min(1, .14 + t * .87)), .7) + .006; chioma(0, .06 + t * .89, 0, w, .05, Math.round(20 - t * 7), .043 - t * .012, 1, .72) } }
   else if (k === 2) { f.tubo([0, 0, 0], [.02, .45, .01], .03, .022, 7, TR); for (const a of [0, 1.3, 2.5, 3.8, 5]) f.tubo([.02, .42 + a * .012, .01], [Math.cos(a) * .22, .76, Math.sin(a) * .22], .016, .006, 5, TR); chioma(.01, .82, 0, .38, .11, 130, .085, 2, .5); chioma(.02, .87, .02, .24, .1, 50, .08, 2, .5) }
   else if (k === 3) { f.tubo([0, 0, 0], [.03, .3, .02], .055, .035, 6, TR); for (const a of [.4, 2.5, 4.6]) f.tubo([.03, .26, .02], [Math.cos(a) * .2, .6, Math.sin(a) * .2], .03, .01, 5, TR); for (const a of [.4, 2.5, 4.6, 1.5]) chioma(Math.cos(a) * .17, .66 + r() * .1, Math.sin(a) * .17, .25, .23, 42, .085, 3, .45) }
   else if (k === 4) { f.tubo([0, 0, 0], [0, .95, 0], .028, .004, 6, TR); for (let i = 0; i < 9; i++) { const t = i / 8, w = .27 * (1 - t * .82); chioma(0, .2 + t * .72, 0, w, .055, Math.round(34 - t * 20), .085, 2, .35) } }
-  else if (k === 7) { f.tubo([0, 0, 0], [0, .8, 0], .035, .028, 7, TR); for (let i = 0; i < 16; i++) { const a = i * 2.4, e = .5 - (i % 5) * .22; for (let j = 1; j < 5; j++) { const q = j / 4 * .3, p = V(Math.cos(a) * q, .8 + e * q - q * q * 1.6, Math.sin(a) * q), t = V(Math.cos(a), e - q * 3.2, Math.sin(a)).normalize(), w = V(-Math.sin(a), 0, Math.cos(a)); f.carta(p, w.multiplyScalar(.045), t.multiplyScalar(.05), V(0, 1, 0), c0, 2) } } }
+  else if (k === 7) { f.tubo([0, 0, 0], [0, .8, 0], .035, .028, 7, TR); for (let i = 0; i < 16; i++) { const a = i * 2.4, e = .5 - (i % 5) * .22; for (let j = 1; j < 5; j++) { const q = j / 4 * .3, p = V(Math.cos(a) * q, .8 + e * q - q * q * 1.6, Math.sin(a) * q), t = V(Math.cos(a), e - q * 3.2, Math.sin(a)).normalize(), w = V(-Math.sin(a), 0, Math.cos(a)); f.carta(p, w.multiplyScalar(.045), t.multiplyScalar(.05), V(0, 1, 0), 0xd0d0d0, 2) } } }
   else { const g = k === 5 ? .3 : .26; f.tubo([0, 0, 0], [.01, .34, 0], k === 5 ? .035 : .028, .02, 7, TR); for (let i = 0; i < 6; i++) { const a = i * 1.05 + r(); f.tubo([.01, .3 + i * .02, 0], [Math.cos(a) * .2, .55 + r() * .22, Math.sin(a) * .2], .014, .004, 5, TR) }
     chioma(0, .66, 0, g * .9, .31, 90, .088, 0, .55); for (let i = 0; i < 7; i++) { const a = i * .9 + r(); chioma(Math.cos(a) * g * .55, .52 + r() * .3, Math.sin(a) * g * .55, g * .55, .16, 22, .08, 0, .55) } }
   return f

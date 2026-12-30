@@ -1,5 +1,5 @@
-"""Texture del sito. Materiali: disegnati qui (coppi, bugnato, conci, lastricato) o presi da Poly Haven (CC0).
-Elementi di facciata: disegnati qui. Uscita: strisce verticali di livelli 512x512 e 256x384."""
+"""Materiali del sito: foto CC0 di Poly Haven riportate ai colori di Firenze. 16 livelli, in due misure:
+512x512 (tutti, subito) e 1024x1024 in due file da 8 livelli (qualita' media e alta, dopo l'avvio)."""
 from comune import *
 import io, requests, sys
 from PIL import Image, ImageDraw, ImageFilter
@@ -7,16 +7,17 @@ from scipy import ndimage as ndi
 from concurrent.futures import ThreadPoolExecutor
 rng = np.random.default_rng(1434); N = 512
 PH = f"{DATI}/polyhaven"; os.makedirs(PH, exist_ok=True)
+UA = {"User-Agent": "firenze-3d-data-prep/1.0"}; G = 1024
+def scarica(u, f):
+    if not os.path.exists(f): r = requests.get(u, timeout=90, headers=UA); r.raise_for_status(); open(f, "wb").write(r.content)
+    return f
 def ph(nome):
-    """Diffuse e normali a 1k da Poly Haven, ridotte a 512"""
-    out = []
-    j = f"{PH}/{nome}.json"
-    if not os.path.exists(j): open(j, "w").write(requests.get(f"https://api.polyhaven.com/files/{nome}", timeout=40, headers={"User-Agent": "firenze-3d-data-prep/1.0"}).text)
-    F = json.load(open(j))
-    for k in (("Diffuse", "diff"), ("nor_gl",)):
-        q = next(x for x in k if x in F); u = F[q]["1k"]["jpg"]["url"]; f = f"{PH}/{nome}_{q}.jpg"
-        if not os.path.exists(f): open(f, "wb").write(requests.get(u, timeout=60, headers={"User-Agent": "firenze-3d-data-prep/1.0"}).content)
-        out.append(np.asarray(Image.open(f).convert("RGB").resize((N, N), Image.LANCZOS)).astype(np.float32) / 255)
+    """Colore, normali, occlusione e rilievo a 1024 da Poly Haven (CC0)"""
+    F = json.load(open(scarica(f"https://api.polyhaven.com/files/{nome}", f"{PH}/{nome}.json"))); out = []
+    for q in ("Diffuse", "nor_gl", "AO", "Displacement"):
+        if q not in F: out.append(np.ones((G, G, 3), np.float32)); continue
+        e = F[q]["1k"]; e = e.get("jpg") or e["png"]; im = Image.open(scarica(e["url"], f"{PH}/{nome}_{q}.{e['url'].rsplit('.', 1)[1]}"))
+        a = np.asarray(im).astype(np.float32); a = a / (65535 if a.max() > 255 else 255); a = a if a.ndim == 3 else np.repeat(a[..., None], 3, 2); out.append(a[..., :3])
     return out
 def rumore(n, scale, seed=0):
     r = np.random.default_rng(seed); s = np.zeros((n, n))
@@ -26,49 +27,35 @@ def normali(h, f):
     gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * f; gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * f; n = np.stack([-gx, gy, np.ones_like(h)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True); return n * .5 + .5
 def mescola(c, h): return c[None, None] * h[..., None]
 fin = rumore(N, [64, 128, 256], 5)
-def coppi():
-    """Embrici e coppi: file di coppi semicilindrici, corsi sovrapposti. Il riquadro copre 2,5 m."""
-    nc, nr = 11, 7; y, x = np.mgrid[0:N, 0:N] / N; cx = x * nc; ry = y * nr; c = np.floor(cx).astype(int) % nc; f = cx - np.floor(cx); r = np.floor(ry).astype(int) % nr; v = ry - np.floor(ry)
-    cop = np.sqrt(np.clip(1 - ((f - .5) / .33) ** 2, 0, 1)); h = np.where(cop > 0, .35 + .65 * cop, .12 * np.abs(f - .5) * 2) + v * .22
-    P = np.array([(196, 128, 92), (204, 140, 100), (184, 116, 84), (210, 152, 112), (176, 110, 82), (190, 134, 104), (168, 112, 88), (214, 162, 124), (160, 116, 96)]) / 255
-    idx = rng.integers(0, len(P), (nr, nc, 2)); cc = np.where((cop > 0)[..., None], P[idx[r, c, 0]], P[idx[r, c, 1]] * .82)
-    omb = np.clip(.52 + .55 * cop, 0, 1) * np.where(cop > 0, 1, .72 + .2 * v) * (1 - .45 * np.exp(-(v / .07))) * (.86 + .28 * fin)
-    li = rumore(N, [6, 12, 24], 9); a = cc * omb[..., None]; a = a * (1 - .28 * np.clip(li - .55, 0, 1)[..., None] * 2) ; return a, normali(ndi.gaussian_filter(h, .7, mode="wrap"), 6)
-def conci(rustico):
-    """Filaretto di pietraforte: corsi di altezza varia, giunti sfalsati."""
-    h = np.zeros((N, N)); a = np.zeros((N, N, 3)); y = 0; tot = [52, 60, 48, 66, 56, 62, 50, 58, 60] if not rustico else [84, 92, 78, 90, 84, 84]; s = N / sum(tot); yy, xx = np.mgrid[0:N, 0:N]
-    for q, t in enumerate(tot):
-        t2 = t * s; nb = rng.integers(4, 7) if not rustico else rng.integers(3, 5); w = rng.uniform(.75, 1.3, nb); w = w / w.sum() * N; x = rng.uniform(0, N)
-        for b in range(nb):
-            X = (xx - x) % N; m = (X < w[b]) & (yy >= y) & (yy < y + t2); dx = np.minimum(X, w[b] - X); dy = np.minimum(yy - y, y + t2 - yy); d = np.minimum(dx, dy)
-            g = 3.2 if rustico else 1.3; bo = np.clip(d / (16 if rustico else 4), 0, 1) ** .6; br = rng.uniform(.80, 1.12); ton = np.array([.70, .60, .455]) * br * np.array([1, rng.uniform(.96, 1.02), rng.uniform(.9, 1.06)])
-            h[m] = (bo * (1 if rustico else .5) + (rng.uniform(-.1, .1)))[m]; a[m] = ton; a[m & (d < g)] = ton * (.42 if rustico else .62); x += w[b]
-        y += t2
-    n2 = rumore(N, [16, 32, 64, 128], 21 + rustico); h = h + n2 * (.55 if rustico else .22) + fin * .12; a = a * (.72 + .42 * n2 + .16 * fin)[..., None]; return a, normali(ndi.gaussian_filter(h, .8, mode="wrap"), 5 if rustico else 3)
-def lastricato():
-    """Lastre di pietraforte posate di traverso, corsi alterni. Riquadro 4 m."""
-    h = np.zeros((N, N)); a = np.zeros((N, N, 3)); yy, xx = np.mgrid[0:N, 0:N]; nr = 8; t = N / nr
-    for r in range(nr):
-        nb = 4 + r % 2; w = rng.uniform(.8, 1.25, nb); w = w / w.sum() * N; x = rng.uniform(0, N)
-        for b in range(nb):
-            X = (xx - x) % N; m = (X < w[b]) & (yy >= r * t) & (yy < (r + 1) * t); d = np.minimum(np.minimum(X, w[b] - X), np.minimum(yy - r * t, (r + 1) * t - yy)); br = rng.uniform(.78, 1.12); ton = np.array([.505, .485, .445]) * br * np.array([1, 1, rng.uniform(.93, 1.05)])
-            h[m] = np.clip(d / 3.5, 0, 1)[m] + rng.uniform(-.12, .12); a[m] = ton; a[m & (d < 1.2)] = ton * .5; x += w[b]
-    # segni di scalpello inclinati
-    sc = np.sin((xx * .8 + yy * .6) * 1.3 + rumore(N, [8, 16], 3) * 30) * .5 + .5; n2 = rumore(N, [12, 24, 64], 31); a = a * (.80 + .20 * n2 + .14 * fin + .07 * sc)[..., None]; h = h * .8 + sc * .10 + n2 * .35; return a, normali(ndi.gaussian_filter(h, .7, mode="wrap"), 3)
 def liscia(a, media=None, f=.6):
     m = ndi.gaussian_filter(a, (60, 60, 0), mode="wrap"); b = a - m * f + a.mean((0, 1)) * f
     return np.clip(b if media is None else b / b.mean((0, 1)) * np.array(media), 0, 1)
+def lum(a): return np.repeat((a @ np.array([.3, .6, .1]))[..., None], 3, -1).astype(np.float32)
+def tinta(a, media, sat=1., f=.6, contr=1.):
+    """porta una foto al colore medio voluto, toglie le macchie larghe (si ripeterebbero) e regola saturazione e contrasto"""
+    a = lum(a) + (a - lum(a)) * sat; a = liscia(a, media, f); m = np.array(media); return np.clip(m + (a - m) * contr, 0, 1)
+def pacchetto(n, ao, d, cav=.75):
+    """rosso e verde: normale; blu: cavita' (occlusione per rilievo)"""
+    d = d[..., 0]
+    if np.ptp(d) < .02: return np.dstack([n[..., 0], n[..., 1], np.clip(ao[..., 0] ** 2.2, 0, 1)])        # senza rilievo misurato
+    d = d - ndi.gaussian_filter(d, 28, mode="wrap"); d = (d - np.percentile(d, 3)) / max(np.percentile(d, 85) - np.percentile(d, 3), 2e-2); return np.dstack([n[..., 0], n[..., 1], np.clip(ao[..., 0] ** 1.4 * (1 - cav + cav * np.clip(d, 0, 1) ** .6), 0, 1)])
 if __name__ == "__main__":
-    PHN = dict(int="painted_plaster_wall", asf="asphalt_02", mar="marble_01", erb="leafy_grass", ghi="gravel_floor_02", mur="old_stone_wall", mat="brick_wall_005", leg="wood_planks", ter="forrest_ground_01", ser="concrete_wall_008")
-    try:
-        with ThreadPoolExecutor(5) as ex: R = dict(zip(PHN, ex.map(ph, PHN.values())))
-    except Exception as e: print("errore Poly Haven", e); raise
-    g = lambda a: np.repeat(a.mean(-1, keepdims=True), 3, -1); L = [None] * 14
-    L[0] = (np.clip(liscia(g(R["int"][0]), [.5] * 3), 0, 1), R["int"][1]); L[1] = conci(False); L[2] = conci(True); L[3] = coppi(); L[4] = lastricato()
-    L[5] = (liscia(R["asf"][0], [.36, .36, .365]), R["asf"][1]); L[6] = (liscia(g(R["mar"][0]), [.66] * 3), R["mar"][1]); L[7] = (liscia(R["erb"][0], [.33, .385, .17]), R["erb"][1]); L[8] = (liscia(R["ghi"][0], [.60, .56, .48]), R["ghi"][1])
-    L[9] = (liscia(R["mur"][0], [.56, .50, .41]), R["mur"][1]); L[10] = (liscia(R["mat"][0], [.60, .40, .30]), R["mat"][1]); L[11] = R["leg"]; L[12] = (liscia(R["ter"][0], [.36, .29, .19]), R["ter"][1]); L[13] = (liscia(g(R["ser"][0]), [.57] * 3), R["ser"][1])
-    b = lambda a: (np.clip(a, 0, 1) * 255).astype(np.uint8)
-    Image.fromarray(np.concatenate([b(a) for a, n in L])).save(f"{PUB}/materiali.webp", quality=84, method=6); Image.fromarray(np.concatenate([b(n) for a, n in L])).save(f"{PUB}/normali.webp", quality=86, method=6)
-    # acqua: rumore periodico per le onde
+    NOMI = dict(int="yellow_plaster", con="medieval_blocks_03", rus="old_sandstone_02", cop="clay_roof_tiles_02", las="stone_pavers", asf="asphalt_01", mar="plastered_wall_03", erb="leafy_grass", ghi="gravel_floor_02", mur="yellow_stone_wall", mat="medieval_red_brick", leg="wood_planks", ter="forrest_ground_01", ser="plastered_wall_04", scr="white_rough_plaster", cor="bark_brown_02", mac="grey_plaster_02")
+    with ThreadPoolExecutor(6) as ex: R = dict(zip(NOMI, ex.map(ph, NOMI.values())))
+    c = {k: v[0] for k, v in R.items()}; L = []
+    vene = rumore(G, [3, 6, 12, 24, 48], 41); vene = np.exp(-np.abs(vene - .5) * 60) * rumore(G, [4, 8], 42); mar = lum(tinta(c["mar"], [.80] * 3, 0, .5, 1.25)) - vene[..., None] * .16
+    macc = lum(c["mac"])[..., 0]; macc = np.clip((macc - np.percentile(macc, 3)) / np.ptp(np.percentile(macc, [3, 97])), 0, 1); sc = lum(c["scr"])[..., 0]; sat = c["scr"].max(-1) - c["scr"].min(-1)
+    scr = ndi.gaussian_filter(np.clip((.72 - sc) / .16, 0, 1), .8, mode="wrap")       # rosso: intonaco caduto; verde: chiaroscuro sotto; blu: macchie d'umido
+    liv = dict(int=tinta(c["int"], [.5] * 3, .22, .35, 1.3), con=tinta(c["con"], [.585, .515, .41], .8, .5, 1.05), rus=tinta(c["rus"], [.56, .455, .31], .75, .6, 1.15), cop=tinta(c["cop"], [.60, .395, .285], .72, .7, .95),
+        las=tinta(c["las"], [.44, .425, .40], .45, .6, 1.25), asf=tinta(c["asf"], [.36, .36, .365]), mar=np.clip(mar, 0, 1), erb=tinta(c["erb"], [.33, .37, .17], .85, .5), ghi=tinta(c["ghi"], [.60, .56, .48]), mur=tinta(c["mur"], [.60, .53, .42], .8, .5, 1.1),
+        mat=tinta(c["mat"], [.56, .385, .30], .8, .5), leg=tinta(c["leg"], [.5] * 3, .5, .6), ter=tinta(c["ter"], [.36, .29, .19]), ser=tinta(c["ser"], [.55] * 3, 0, .5, 1.1), scr=np.dstack([scr, np.clip(sc * 1.05, 0, 1), macc]), cor=tinta(c["cor"], [.42, .385, .33], .45, .8, 1.1))
+    b = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8); C = [b(liv[k]) for k in liv]; R['leg'] = [np.rot90(x) for x in R['leg']]; liv['leg'] = np.rot90(liv['leg']); R['leg'][1] = np.dstack([1 - R['leg'][1][..., 1], R['leg'][1][..., 0], R['leg'][1][..., 2]]); C[11] = b(liv['leg'])
+    CAV = dict(int=.12, asf=.2, mar=.1, ser=.12, scr=.3, ter=.4, erb=.45, ghi=.35); Nn = [b(pacchetto(*R[k][1:], CAV.get(k, .7))) for k in liv]
+    giu = lambda a: np.asarray(Image.fromarray(a).resize((512, 512), Image.LANCZOS))
+    for i, z in enumerate("ab"):
+        Image.fromarray(np.concatenate(C[i * 8:i * 8 + 8])).save(f"{PUB}/materiali_{z}.webp", quality=76, method=6); Image.fromarray(np.concatenate(Nn[i * 8:i * 8 + 8])).save(f"{PUB}/normali_{z}.webp", quality=78, method=6)
+    Image.fromarray(np.concatenate([giu(x) for x in C])).save(f"{PUB}/materiali.webp", quality=74, method=6); Image.fromarray(np.concatenate([giu(x) for x in Nn])).save(f"{PUB}/normali.webp", quality=76, method=6)
     w = rumore(256, [8, 16, 32, 64], 77); w2 = rumore(256, [10, 20, 40, 80], 78); Image.fromarray(np.stack([b(w), b(w2), b(rumore(256, [4, 8, 16], 79))], -1)).save(f"{PUB}/rumore.webp", lossless=True)
-    print({f: round(os.path.getsize(f"{PUB}/{f}") / 1e6, 2) for f in ("materiali.webp", "normali.webp", "rumore.webp")})
+    prova = Image.new("RGB", (8 * 256, 4 * 256))
+    for i in range(16): prova.paste(Image.fromarray(C[i]).resize((256, 256)), ((i % 8) * 256, (i // 8) * 512)); prova.paste(Image.fromarray(Nn[i]).resize((256, 256)), ((i % 8) * 256, (i // 8) * 512 + 256))
+    prova.save(f"{DATI}/materiali_prova.jpg"); print({f: round(os.path.getsize(f"{PUB}/{f}") / 1e6, 2) for f in ("materiali.webp", "normali.webp", "materiali_a.webp", "materiali_b.webp", "normali_a.webp", "normali_b.webp")})

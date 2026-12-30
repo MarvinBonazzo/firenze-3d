@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { pacco } from './dati'
+import { pacco, immagine } from './dati'
 import { U, TESTA, materiale } from './shader/comune'
 import * as S from './shader/oggetti'
 import * as F from './forme'
@@ -37,34 +37,25 @@ class Griglia {
 }
 const caso = (i: number, k = 0) => { let h = Math.imul(i + 1, 374761393) ^ Math.imul(k + 7, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296 }
 
-/** foglie disegnate da codice: 4 grappoli (latifoglia, cipresso, pino, olivo) */
-function foglie() {
-  const n = 256, d = new Uint8Array(n * n * 4 * 4); let s = 77; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
-  for (let k = 0; k < 4; k++) { const c = new OffscreenCanvas(n, n).getContext('2d', { willReadFrequently: true })!; c.fillStyle = '#000'; c.fillRect(0, 0, n, n); c.fillStyle = c.strokeStyle = '#fff'
-    const q = [190, 230, 420, 260][k]
-    for (let i = 0; i < q; i++) { const a = r() * 6.283, R = Math.pow(r(), .6) * n * .43, x = n / 2 + Math.cos(a) * R, y = n / 2 + Math.sin(a) * R; c.save(); c.translate(x, y); c.rotate(k === 1 ? -1.57 + (r() - .5) * .9 : r() * 6.283); c.beginPath()
-      if (k === 0) c.ellipse(0, 0, 10, 5.8, 0, 0, 7); else if (k === 1) c.ellipse(0, 0, 11, 3.2, 0, 0, 7); else if (k === 2) c.ellipse(0, 0, 11, 1.7, 0, 0, 7); else c.ellipse(0, 0, 8, 2.5, 0, 0, 7); c.fill(); c.restore() }
-    const im = c.getImageData(0, 0, n, n).data; for (let i = 0; i < n * n; i++) { d[(k * n * n + i) * 4] = im[i * 4]; d[(k * n * n + i) * 4 + 3] = 255 } }
-  const t = new T.DataArrayTexture(d, n, n, 4); t.format = T.RGBAFormat; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t
-}
 export type Citta = { nodi: Float32Array; vie: any[]; nomi: string[]; giro: number[][]; tram: any[]; linee: any[]; fermate: any[]; negozi: any[] }
 export class Oggetti {
   citta!: Citta; alberi: Gruppo[] = []; lamp: Gruppo[] = []; arr: Gruppo[] = []; auto: Gruppo[] = []; gente: Gruppo[] = []; sag!: T.Mesh; aloni!: T.Points; ins!: T.Mesh; private insC!: OffscreenCanvasRenderingContext2D; private insT!: T.Texture; private slot = new Map<number, number>(); private libere: number[] = []; private insA!: Float32Array; private insP!: Float32Array
   private gA!: Griglia; private gL!: Griglia; private gO!: Griglia; private gN!: Griglia; private A: any; private L: any; private O: any; private ult = new T.Vector3(1e9, 0, 0); private tIns = 0; pub!: Griglia; Oy!: Float32Array
   constructor(public M: Mondo) {}
   async carica() {
-    const [al, ci] = await Promise.all([pacco('alberi.fz'), pacco('citta.fz')]), M = this.M, sc = M.scena
+    const [al, ci, fo] = await Promise.all([pacco('alberi.fz'), pacco('citta.fz'), immagine('foglie.webp')]), M = this.M, sc = M.scena
     const f = (a: any, k: number, s = 1) => Float32Array.from(a, (v: any) => v * k * s)
     this.A = { x: f(al.a.x, .1), z: f(al.a.n, .1, -1), y: f(al.a.y, .02), h: f(al.a.h, .125), k: al.a.k }; const FA = { x: f(al.a.lx, 1), z: f(al.a.ln, 1, -1), y: f(al.a.ly, .1), h: f(al.a.lh, .125), k: al.a.lk }
     this.L = { x: f(ci.a.lx, 1 / 16), z: f(ci.a.ln, 1 / 16, -1), y: f(ci.a.ly, .02), k: ci.a.lk, a: f(ci.a.la, Math.PI * 2 / 255) }; this.O = { x: f(ci.a.ox, 1 / 16), z: f(ci.a.on, 1 / 16, -1), y: f(ci.a.oy, .02), k: ci.a.ok, a: f(ci.a.oa, Math.PI * 2 / 255) }
     this.citta = { nodi: f(ci.a.nodi, .1), ...ci.m } as any; this.gA = new Griglia(this.A.x, this.A.z); this.gL = new Griglia(this.L.x, this.L.z, 64); this.gO = new Griglia(this.O.x, this.O.z, 32)
     // alberi vicini e loro sagome
-    const tFog = { value: foglie() }; for (let k = 0; k < 8; k++) { const g = new Gruppo(F.albero(k), 400, { FOGLIE: '1' }, sc, true, { tFog }); this.alberi.push(g) }
+    const tFog = { value: M.stratoAlfa(fo, 512) }; (tFog.value as T.Texture).anisotropy = 4; for (let k = 0; k < 8; k++) { const g = new Gruppo(F.albero(k), 400, { FOGLIE: '1' }, sc, true, { tFog }); this.alberi.push(g) }
     this.sagome(FA, tFog)
     for (let k = 0; k < 3; k++) this.lamp.push(new Gruppo(F.lampione(k), 320, {}, sc))
     const FO = [F.panchina(), F.bici(), F.motorino(), F.tavolo(), F.ombrellone(), null, F.fioriera(), F.cestino(), F.fontanella(), F.banco()]; FO.forEach((q, k) => this.arr.push(q ? new Gruppo(q, k === 3 || k === 2 || k === 1 ? 260 : 120, k === 2 ? { VERNICE: '1' } : {}, sc) : null as any))
     for (let k = 0; k < 3; k++) { const L = [3.7, 4.2, 4.6][k]; this.auto.push(new Gruppo(F.auto(k, true), 90, { VERNICE: '1', AUTO: '1', AUTOZ0: (-L / 2 + .72).toFixed(3), AUTOZ1: (L / 2 - .78).toFixed(3) }, sc)) }
     for (let k = 0; k < 8; k++) this.gente.push(new Gruppo(F.persona(k), 60, { PERSONE: '1' }, sc))
+    for (const g of [...this.auto, ...this.gente]) g.m.userData.vivo = true
     this.faiAloni(ci); this.faiInsegne(); this.faiBinari()
   }
   private sagome(FA: any, tFog: any) {

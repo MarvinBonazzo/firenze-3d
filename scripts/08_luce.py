@@ -80,7 +80,10 @@ log("lampioni", len(L), float(np.percentile(P, 50)), float(np.percentile(P, 99))
 q = lambda a: np.clip(np.round(a), 0, 255).astype(np.uint8)
 Image.fromarray(np.stack([q(np.sqrt(rel2 / 100) * 255), q(A * 255), q((1 - np.exp(-P * 1.1)) * 255)], -1)).save(f"{PUB}/luce.webp", quality=92, method=6)
 giu = lambda a: a.reshape(VH // 2, 2, VW // 2, 2)          # verde: quota degli impalcati, per far arrivare la luce dei lampioni sui ponti
+sole = ((rel < .6) & ~edi).astype(np.float32); lib = (~edi).astype(np.float32); rb = np.zeros_like(sole)          # blu: quanto lastricato al sole c'e' attorno, per la luce che rimbalza nei vicoli
+for sg, pe in ((3.5, .45), (9, .35), (20, .2)): rb += pe * ndi.gaussian_filter(sole, sg) / np.maximum(ndi.gaussian_filter(lib, sg), .12)
+rb[:] = rb[tuple(ndi.distance_transform_edt(edi, return_distances=False, return_indices=True))]
 vv = giu((1 - np.exp(-V * .8)) * 255).mean((1, 3)); dk = giu(DK).max((1, 3)); dk = np.where(dk > 0, np.clip((dk - 40) * 4, 1, 255), 0)
-Image.fromarray(np.stack([q(vv / 4) * 4, q(dk), q(dk * 0)], -1)).save(f"{PUB}/vetrine.webp", lossless=True, method=6)
+Image.fromarray(np.stack([q(vv / 4) * 4, q(dk), q(giu(rb).mean((1, 3)) * 255 / 4) * 4], -1)).save(f"{PUB}/vetrine.webp", lossless=True, method=6)
 json.dump(dict(az=AZ, el=EL), open(f"{CACHE}/sole.json", "w"))
 log("fatto", {f: round(os.path.getsize(f"{PUB}/{f}") / 1e6, 2) for f in ("luce.webp", "vetrine.webp")})

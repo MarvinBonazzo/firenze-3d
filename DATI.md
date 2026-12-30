@@ -12,7 +12,9 @@ Tutto è stato scaricato in fase di preparazione. Il sito finito non interroga s
 | **Modello 3D (DOM Mesh) UNESCO** | Scheda `b956f2a5-…` | **Non verificabile** | **Non usato** |
 | Edifici, strade, nomi, negozi, tram, Arno | OpenStreetMap | ODbL 1.0 | Usato |
 | Colline e orizzonte | Copernicus DEM GLO-30 (ESA/UE) | Licenza Copernicus, uso libero con attribuzione | Usato fuori dal LiDAR |
-| Superfici (pietra, intonaco, marmo, legno, prato…) | Poly Haven | CC0 | 10 materiali |
+| Superfici (pietra, intonaco, marmo, coppi, lastricato, legno, corteccia, prato…) | Poly Haven | CC0 | 16 materiali fotografici con rilievo |
+| Nuvole | Poly Haven, `kloofendal_48d_partly_cloudy_puresky` | CC0 | Usate solo le nuvole: colori e sole li calcola il sito |
+| Foglie | ambientCG, `LeafSet019` `LeafSet022` `LeafSet024` | CC0 | Ricomposte in quattro rami: latifoglia, cipresso, pino, olivo |
 | Suoni | Nessuna: calcolati nel browser | – | – |
 
 **Licenze.** Le schede di `opendata.comune.fi.it` indicate nella richiesta rispondevano con errore 500 (anche al controllo finale). Ho verificato la licenza dei LiDAR e degli altri livelli sul catalogo nazionale `dati.gov.it`, che li riporta come CC BY 4.0.
@@ -49,4 +51,4 @@ Testi scritti per questo progetto. Date e fatti sono stati controllati su più p
 
 ## Rilanciare la preparazione
 Serve Python con `numpy scipy rasterio shapely pyshp pyproj pillow requests`. Dalla cartella `scripts/`, in quest'ordine:
-`00` `01` `02` (scaricano) → `03` terreno → `04` tetti → `05` edifici → `06` suolo → `11` monumenti → `13` muri → `07` oggetti → `08` luce → `09` texture → `10` finestre → `14` mappa → `12` esporta.
+`00` `01` `02` (scaricano) → `03` terreno → `04` tetti → `05` edifici → `06` suolo → `11` monumenti → `13` muri → `07` oggetti → `08` luce → `09` texture → `10` finestre → `15` cielo e foglie → `14` mappa → `12` esporta.

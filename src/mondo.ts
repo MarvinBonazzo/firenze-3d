@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { pacco, immagine, type Pacco } from './dati'
-import { U, materiale } from './shader/comune'
+import { pacco, immagine, livelli, type Pacco } from './dati'
+import { U, materiale, materialeCitta } from './shader/comune'
 import * as ST from './shader/terreno'
 import * as SC from './shader/citta'
 import * as SK from './shader/cielo'
@@ -9,25 +9,26 @@ import * as SA from './shader/acqua'
 export const X0 = -1536, N1 = 1152, LW = 3328, LH = 3072
 export type Qualita = 'bassa' | 'media' | 'alta'
 export const PRESET = {
-  bassa: { scala: 1, dprMax: 1, msaa: 2, ombre: 0, rifl: 0, gronde: 160, alberi: 55, gente: 40, lod: .8, bloom: 0 },
-  media: { scala: 1, dprMax: 1.5, msaa: 4, ombre: 85, rifl: .33, gronde: 300, alberi: 80, gente: 110, lod: 1, bloom: 1 },
-  alta: { scala: 1, dprMax: 2, msaa: 4, ombre: 110, rifl: .5, gronde: 480, alberi: 110, gente: 180, lod: 1.25, bloom: 1 },
+  // ombre: raggio (m) dell'ombra finissima rifatta a ogni fotogramma; ombre2: raggio di quella larga, rifatta solo quando ci si sposta
+  bassa: { dprMax: 1, aniso: 2, msaa: 2, ombre: 0, ombre2: 60, latoOmbre: 1024, rifl: .2, gronde: 160, alberi: 55, gente: 40, lod: .8, bloom: 0, occl: 0, dett: 0, fini: false },
+  media: { dprMax: 1.5, aniso: 4, msaa: 4, ombre: 26, ombre2: 88, latoOmbre: 2048, rifl: .33, gronde: 300, alberi: 85, gente: 110, lod: 1, bloom: 1, occl: 6, dett: 1, fini: true },
+  alta: { dprMax: 2, aniso: 8, msaa: 4, ombre: 34, ombre2: 120, latoOmbre: 2048, rifl: .5, gronde: 480, alberi: 115, gente: 180, lod: 1.25, bloom: 1, occl: 12, dett: 2, fini: true },
 }
 const LUT = (() => { const t = new Uint16Array(65536); for (let i = 0; i < 65536; i++) t[i] = T.DataUtils.toHalfFloat(Math.min(i * .05 - 49, 3000)); return t })()
 
 export class Mondo {
-  scena = new T.Scene(); tele = new Map<string, T.Mesh>(); citta: T.RawShaderMaterial; ombraM: T.RawShaderMaterial
+  scena = new T.Scene(); tele = new Map<string, T.Mesh>(); citta: Record<'vicino' | 'leggero' | 'lontano', T.RawShaderMaterial>[]; ombraM: T.RawShaderMaterial
   alt!: Uint16Array; med!: Uint16Array; lon!: Uint16Array; impalcati: { x0: number; n1: number; w: number; h: number; z: Float32Array }[] = []
   terreno!: T.Mesh; terrMat: T.RawShaderMaterial; acqua!: T.Mesh; cielo: T.Mesh; pronti = 0; totale = 0; q = PRESET.media
-  private aniso = 8
+  private get aniso() { return Math.min(this.q.aniso, this.anisoMax) } private anisoMax = 8
   constructor(public R: T.WebGLRenderer) {
     this.scena.matrixWorldAutoUpdate = true
-    this.citta = materiale(SC.VS, SC.FS, { side: T.DoubleSide }); this.terrMat = materiale(ST.VS, ST.FS, { u: { uRif: { value: new T.Vector4() } } })
+    this.citta = [0, 1].map(TIPO => { const f = (d: any) => { const m = materiale(SC.VS, SC.FS, { side: T.DoubleSide, defines: { TIPO, ...d } }); m.userData.rif = r; return m }, r = materiale(SC.VS, SC.FS, { side: T.DoubleSide, defines: { TIPO, RIFL: 1 } }); return { vicino: f({}), leggero: f({ LEGGERO: 1 }), lontano: f({ LONTANO: 1 }) } }); this.terrMat = materialeCitta(ST.VS, ST.FS, { u: { uRif: { value: new T.Vector4() } } })
     this.ombraM = new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: 'precision highp float;uniform mat4 projectionMatrix,viewMatrix,modelMatrix;' + SC.VS_OMBRA, fragmentShader: 'precision lowp float;out vec4 o;void main(){o=vec4(1.);}', side: T.DoubleSide })
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
     this.cielo = new T.Mesh(g, materiale(SK.VS, SK.FS, { u: { uInv: { value: new T.Matrix4() }, uZeta: { value: 1 } }, depthWrite: false }))
     this.cielo.frustumCulled = false; this.cielo.renderOrder = 50; this.scena.add(this.cielo)
-    this.aniso = Math.min(8, R.capabilities.getMaxAnisotropy())
+    this.anisoMax = R.capabilities.getMaxAnisotropy()
   }
   private tex(b: ImageBitmap, o: Partial<{ near: boolean; rep: boolean; mip: boolean; aniso: number }> = {}) {
     const t = new T.Texture(b as any); t.flipY = false; t.generateMipmaps = o.mip !== false; t.minFilter = o.near ? T.NearestFilter : t.generateMipmaps ? T.LinearMipmapLinearFilter : T.LinearFilter
@@ -40,7 +41,7 @@ export class Mondo {
     t.format = T.RGBAFormat; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = this.aniso; t.wrapS = t.wrapT = rep ? T.RepeatWrapping : T.ClampToEdgeWrapping; t.needsUpdate = true; return t
   }
   // copia con alfa intatto: il canvas 2D premoltiplica, qui si passa da un contesto WebGL usa e getta
-  private stratoAlfa(b: ImageBitmap, h: number) {
+  stratoAlfa(b: ImageBitmap, h: number) {
     const gl = new OffscreenCanvas(1, 1).getContext('webgl2') as WebGL2RenderingContext, n = b.height / h, w = b.width, t = gl.createTexture(), f = gl.createFramebuffer(), o = new Uint8Array(w * b.height * 4)
     gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b)
     gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.readPixels(0, 0, w, b.height, gl.RGBA, gl.UNSIGNED_BYTE, o)
@@ -49,16 +50,37 @@ export class Mondo {
   }
   async base() {
     const mezza = (a: Uint16Array, w: number, h: number, k: number) => { const o = new Uint16Array(a.length); if (k === 0) for (let i = 0; i < a.length; i++) o[i] = LUT[a[i]]; else for (let i = 0; i < a.length; i++) o[i] = T.DataUtils.toHalfFloat(a[i] * .1 / 32); const t = new T.DataTexture(o, w, h, T.RedFormat, T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t }
-    const [te, or, ac, sa, sb, lu, ve, lc, ll, ru, ma, no, fi, fm] = await Promise.all([pacco('terreno.fz'), pacco('orizzonte.fz'), pacco('acqua.fz'), ...['suolo_a', 'suolo_b', 'luce', 'vetrine', 'lontano', 'lontano_luci', 'rumore', 'materiali', 'normali', 'finestre', 'finestre_m'].map(n => immagine(n + '.webp'))] as any) as any
+    const [te, or, ac, sa, sb, lu, ve, lc, ll, ru, ma, no, fi, fm, fn, nu] = await Promise.all([pacco('terreno.fz'), pacco('orizzonte.fz'), pacco('acqua.fz'), ...['suolo_a', 'suolo_b', 'luce', 'vetrine', 'lontano', 'lontano_luci', 'rumore', 'materiali', 'normali', 'finestre', 'finestre_m', 'finestre_n', 'nuvole'].map(n => immagine(n + '.webp'))] as any) as any
     this.alt = te.a.h; this.med = or.a.med; this.lon = or.a.lon
     U.tAlt.value = mezza(this.alt, LW, LH, 0); U.tMed.value = mezza(this.med, 1024, 1024, 1); U.tLon.value = mezza(this.lon, 512, 512, 1)
     U.tSuoA.value = this.tex(sa, { aniso: 4 }); U.tSuoB.value = this.tex(sb, { near: true }); U.tLuce.value = this.tex(lu, { mip: false }); U.tVetr.value = this.tex(ve, { mip: false })
     U.tLonC.value = this.tex(lc, { aniso: 8 }); U.tLonL.value = this.tex(ll); U.tRum.value = this.tex(ru, { rep: true, aniso: 8 })
-    U.tMat.value = this.strato(ma, 512, true); U.tNor.value = this.strato(no, 512, true); U.tFin.value = this.stratoAlfa(fi, 384); U.tFinM.value = this.strato(fm, 384, false)
-    for (const x of [sa, sb, lu, ve, lc, ll, ru, ma, no, fi, fm]) void x
+    U.tMat.value = this.strato(ma, 512, true); U.tNor.value = this.strato(no, 512, true); U.tFin.value = this.stratoAlfa(fi, 384); U.tFinM.value = this.strato(fm, 384, false); U.tFinN.value = this.strato(fn, 384, false)
+    const nv = this.tex(nu, { mip: false }); nv.wrapS = T.RepeatWrapping; U.tNuv.value = nv
     const im = await pacco('impalcati.fz'); im.m.r.forEach((r: number[], i: number) => this.impalcati.push({ x0: r[0], n1: r[1], w: r[2], h: r[3], z: Float32Array.from(im.a['z' + i], (v: any) => v / 50) }))
     this.faiTerreno(); this.faiAcqua(ac)
   }
+  /** materiali e finestre ad alta definizione: arrivano dopo l'avvio e si caricano a fette, un livello per fotogramma, senza scatti */
+  private fini = 0; private coda: (() => void)[] = []
+  async materialiFini() {
+    if (this.fini) return; this.fini = 1
+    while (this.pronti < this.totale) await new Promise(r => setTimeout(r, 250))                                                 // prima la citta' intera, poi le foto piu' nitide
+    const nomi: [string[], number, number, string, boolean][] = [[['materiali_a', 'materiali_b'], 1024, 1024, 'tMat', true], [['normali_a', 'normali_b'], 1024, 1024, 'tNor', true], [['finestre_g'], 512, 768, 'tFin', false], [['finestre_m_g'], 512, 768, 'tFinM', false], [['finestre_n_g'], 512, 768, 'tFinN', false]]
+    try {
+      for (const [file, w, h, u, rep] of nomi) {
+        const n = 16, d = new Uint8Array(w * h * 4 * n), t = new T.DataArrayTexture(d, w, h, n); t.format = T.RGBAFormat; t.generateMipmaps = false; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = this.aniso; t.wrapS = t.wrapT = rep ? T.RepeatWrapping : T.ClampToEdgeWrapping
+        const per = n / file.length; for (let f = 0; f < file.length; f++) { const L = await livelli(file[f] + '.webp', h); for (let i = 0; i < per; i++) d.set(L[i], (f * per + i) * w * h * 4) }
+        await new Promise<void>(ok => { this.coda.push(() => { t.generateMipmaps = true; t.needsUpdate = true; this.R.initTexture(t); const v = U[u].value; U[u].value = t; v?.dispose(); ok() }) })
+      }
+      this.fini = 2
+    } catch (e) { console.warn(e); this.fini = 0 }
+  }
+  /** prepara in anticipo le versioni dei materiali che serviranno piu' avanti (riflesso, monumenti, lontano): cosi' non ci sono scatti quando compaiono */
+  scalda(cam: T.Camera) {
+    const s = new T.Scene(), g = this.cielo.geometry; for (const c of this.citta) for (const m of Object.values(c)) for (const x of [m, m.userData.rif]) s.add(new T.Mesh(g, x)); s.add(new T.Mesh(g, this.terrMat.userData.rif))
+    return this.R.compileAsync(s, cam).catch(() => {})
+  }
+  unPasso() { this.coda.shift()?.() }
   // ------------------------------------------------ quote per il gioco
   private bil(a: Uint16Array, w: number, h: number, c: number, r: number, k: number) {
     c = Math.min(Math.max(c, 0), w - 1.001); r = Math.min(Math.max(r, 0), h - 1.001); const i = r | 0, j = c | 0, fr = r - i, fc = c - j, p = i * w + j
@@ -115,7 +137,7 @@ export class Mondo {
     g.setIndex(new T.BufferAttribute(a.i, 1)); let y0 = 1e9, y1 = -1e9, r = 0; const v = a.p as Int16Array
     for (let i = 0; i < v.length; i += 4) { const y = v[i + 1]; if (y < y0) y0 = y; if (y > y1) y1 = y; const q = v[i] * v[i] + v[i + 2] * v[i + 2]; if (q > r) r = q }
     g.boundingSphere = new T.Sphere(new T.Vector3(0, (y0 + y1) / 2, 0), Math.sqrt(r + ((y1 - y0) / 2) ** 2))
-    const m = new T.Mesh(g, this.citta); m.scale.setScalar(k); m.position.set(p.m.c[0], 0, -p.m.c[1]); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.userData = { base: p.m.b, tot: a.i.length }; m.renderOrder = 1; return m
+    const m = new T.Mesh(g, this.citta[0].lontano); m.scale.setScalar(k); m.position.set(p.m.c[0], 0, -p.m.c[1]); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.userData = { base: p.m.b, tot: a.i.length }; m.renderOrder = 1; return m
   }
   /** carica tutti i tasselli, dal piu' vicino al piu' lontano; niente viene mai tolto, cosi' nulla sparisce dal panorama */
   async tasselli(indice: { v: any[]; l: any[]; m?: string[] }, x: number, z: number, primi: (f: number) => void) {
@@ -124,11 +146,14 @@ export class Mondo {
     for (const m of indice.m || []) L.push({ n: `m_${m[0]}.fz`, t: 'm', cx: (m as any)[1], cz: -(m as any)[2], b: 0 })
     const d = (t: any) => Math.hypot(t.cx - x, t.cz - z) * (t.t === 'l' ? 1.15 : 1) - (t.t === 'l' ? 400 : 128); L.sort((a, b) => d(a) - d(b)); this.totale = L.length
     const primo = L.filter(t => d(t) < 420).length; let i = 0; let sciolto: () => void; const pronto = new Promise<void>(ok => sciolto = ok)
-    const lavora = async () => { while (i < L.length) { const t = L[i++]; try { const m = this.mesh(await pacco(t.n)); m.userData.t = t.t; this.tele.set(t.n, m); this.scena.add(m) } catch (e) { console.warn(e) } this.pronti++; primi(Math.min(this.pronti / primo, 1)); if (this.pronti >= primo) sciolto() } }
+    const lavora = async () => { while (i < L.length) { const t = L[i++]; try { const m = this.mesh(await pacco(t.n)); m.userData.t = t.t; m.userData.tipo = t.t === 'm' || t.t === 'w' ? 1 : 0; m.material = this.citta[m.userData.tipo].lontano; this.tele.set(t.n, m); this.scena.add(m) } catch (e) { console.warn(e) } this.pronti++; primi(Math.min(this.pronti / primo, 1)); if (this.pronti >= primo) sciolto() } }
     for (let k = 0; k < 6; k++) lavora()
     return pronto
   }
-  aggiornaTasselli(cam: T.Vector3) {
+  /** pm: metri coperti da un punto dello schermo a un metro di distanza. Serve a scegliere chi si disegna con tutti i particolari */
+  aggiornaTasselli(cam: T.Vector3, pm = .0011) {
+    const vic = this.q.dett ? 'vicino' : 'leggero', soglia = .165 / pm
+    for (const m of this.tele.values()) { const s = m.geometry.boundingSphere!, k = m.scale.x, d = Math.hypot(m.position.x - cam.x, m.position.z - cam.z, Math.max(0, cam.y - (s.center.y * k + s.radius * k * .3))) - s.radius * k, M = this.citta[m.userData.tipo][d < soglia ? vic : 'lontano']; if (m.material !== M) m.material = M }
     const g = this.q.gronde
     for (const m of this.tele.values()) if (m.userData.t !== 'l') { const d = Math.hypot(m.position.x - cam.x, m.position.z - cam.z, cam.y - 60) - (m.userData.t === 'm' ? 200 : m.userData.t === 'w' ? 180 : 150); m.geometry.setDrawRange(0, d < g ? m.userData.tot : m.userData.base) }
   }

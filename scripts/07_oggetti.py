@@ -48,7 +48,7 @@ chiuso = ndi.binary_dilation((col.reshape(VH, 2, VW, 2) == 1).mean((1, 3)) > .5,
 pz_ = ndi.binary_dilation(cache("alti")["h"] > 0, iterations=3) if os.path.exists(f"{CACHE}/alti.npz") else np.zeros_like(pk); pk &= ~pz_
 ii, jj = np.nonzero(pk); o = np.argsort(-nds[ii, jj])
 for i, j in zip(ii[o], jj[o]):
-    if occ[i, j]: continue
+    if occ[i, j] or math.hypot(VX0 + j + 77, VN1 - i + 372) < 40: continue            # piazza della Signoria: niente alberi, il LiDAR prende per tali gli allestimenti
     h = float(nd[i, j]); x, n = VX0 + j + .5, VN1 - i - .5; g = gr[i, j]
     w = nd[max(0, i - 3):i + 4, max(0, j - 3):j + 4]; stretto = h > 8 and (w > h * .4).mean() < .42
     k = 3 if g == 4 and h < 8 else (1 if stretto else (4 if h > 17 and rng.random() < .25 else (6 if g == 3 and rng.random() < .6 else (5 if h < 5 else 0))))
